@@ -1,0 +1,2163 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SAT Vault</title>
+<style>
+/* SAT Vault: a practice interface modeled on how the digital SAT works,
+   with its own visual design. */
+:root {
+  --ink: #1b2233;
+  --ink-soft: #4a5468;
+  --line: #d5d9e2;
+  --line-strong: #9aa3b5;
+  --bg: #ffffff;
+  --bg-soft: #f4f6fa;
+  --vault: #18233d;        /* top and bottom bars */
+  --vault-2: #24345a;
+  --gold: #e2b33c;         /* accent */
+  --select: #2f5fd0;       /* selected answer */
+  --select-bg: #eaf0ff;
+  --mark: #c0392b;         /* marked for review */
+  --hl: #ffe57a;           /* highlight */
+  --good: #1e7d4f;
+  --bad: #b23a2e;
+  --radius: 10px;
+  --serif: "Georgia", "Cambria", "Times New Roman", serif;
+  --sans: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; color: var(--ink); background: var(--bg); font-family: var(--sans); }
+button { font: inherit; color: inherit; cursor: pointer; }
+.hidden { display: none !important; }
+
+/* ---------- shared buttons ---------- */
+.btn { border: 1px solid var(--line-strong); background: #fff; border-radius: 999px; padding: 8px 20px; font-weight: 600; }
+@media (hover: hover) { .btn:hover { background: var(--bg-soft); } }
+.btn.primary { background: var(--vault-2); border-color: var(--vault-2); color: #fff; }
+@media (hover: hover) { .btn.primary:hover { background: var(--vault); } }
+.btn.gold { background: var(--gold); border-color: var(--gold); color: var(--vault); }
+.btn.small { padding: 5px 14px; font-size: 14px; }
+.btn:disabled { opacity: .45; cursor: default; }
+.linkish { background: none; border: none; padding: 0; text-decoration: underline; color: var(--vault-2); }
+
+/* ---------- home ---------- */
+.home { max-width: 980px; margin: 0 auto; padding: 32px 24px 60px; }
+.brand { display: flex; align-items: center; gap: 14px; margin-bottom: 6px; }
+.brand-mark { width: 46px; height: 46px; border-radius: 12px; background: var(--vault); display: grid; place-items: center; color: var(--gold); font-weight: 800; font-size: 18px; letter-spacing: .5px; }
+.brand h1 { margin: 0; font-size: 28px; }
+.brand small { display: block; color: var(--ink-soft); font-size: 14px; font-weight: 400; }
+.home h2 { font-size: 18px; margin: 34px 0 12px; }
+.card { border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; background: #fff; }
+.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.field { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--ink-soft); }
+.field input, .field select { font: inherit; color: var(--ink); padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 8px; min-width: 220px; }
+.tests { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.test-card h3 { margin: 0 0 4px; font-size: 16px; }
+.test-card p { margin: 0 0 14px; color: var(--ink-soft); font-size: 14px; }
+.test-card .mods { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.history { width: 100%; border-collapse: collapse; font-size: 14px; }
+.history th, .history td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.note { font-size: 13px; color: var(--ink-soft); margin-top: 28px; line-height: 1.5; }
+.empty { color: var(--ink-soft); font-size: 14px; }
+
+/* ---------- test runner layout ---------- */
+.runner { display: flex; flex-direction: column; height: var(--app-h, 100vh); }
+.topbar { background: var(--vault); color: #fff; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 10px 22px; min-height: 64px; border-bottom: 3px solid var(--gold); }
+.topbar .title { font-weight: 700; font-size: 17px; }
+.topbar .sub { font-size: 13px; opacity: .8; }
+.topbar .dir-btn { background: none; border: none; color: #fff; opacity: .85; padding: 2px 0; font-size: 13px; text-decoration: underline; }
+.timer { text-align: center; }
+.timer .clock { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .5px; }
+.timer .clock.warn { color: var(--gold); }
+.timer button { background: none; border: 1px solid rgba(255,255,255,.45); color: #fff; border-radius: 999px; font-size: 12px; padding: 2px 10px; margin-top: 3px; }
+.tools { display: flex; justify-content: flex-end; gap: 6px; }
+.tool { background: none; border: none; color: #fff; display: flex; flex-direction: column; align-items: center; font-size: 12px; padding: 4px 10px; border-radius: 8px; gap: 2px; }
+.tool.on { background: var(--vault-2); }
+.tool svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.7; }
+
+.stage { flex: 1; overflow: hidden; position: relative; background: var(--bg); }
+.bottombar { background: var(--vault); color: #fff; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 10px 22px; min-height: 60px; border-top: 3px solid var(--gold); }
+.bottombar .who { font-weight: 600; }
+.qnav-btn { background: #fff; color: var(--vault); border: none; border-radius: 8px; padding: 7px 16px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.qnav-btn .caret { transition: transform .15s; }
+.qnav-btn.open .caret { transform: rotate(180deg); }
+.nav-right { display: flex; justify-content: flex-end; gap: 10px; }
+.nav-right .btn { border-color: #fff; background: transparent; color: #fff; }
+.nav-right .btn.primary { background: #fff; color: var(--vault); }
+
+/* ---------- question panes ---------- */
+.split { display: grid; grid-template-columns: var(--left, 50%) 8px 1fr; height: 100%; }
+.pane { overflow-y: auto; padding: 34px 40px 60px; }
+.divider { background: var(--line); cursor: col-resize; position: relative; }
+.divider::after { content: ""; position: absolute; left: 2px; right: 2px; top: 50%; height: 42px; margin-top: -21px; border-radius: 4px; background: var(--line-strong); }
+.single { height: 100%; overflow-y: auto; }
+.single .col { max-width: 760px; margin: 0 auto; padding: 34px 40px 60px; }
+
+.passage { font-family: var(--serif); font-size: 18px; line-height: 1.6; }
+.passage p { margin: 0 0 14px; }
+.passage img, .stem-imgs img { max-width: 100%; display: block; margin: 0 auto 10px; }
+.stem-imgs img { margin: 0 0 10px; }
+.passage mark.hl { background: var(--hl); border-radius: 2px; cursor: pointer; }
+.passage.annotating { cursor: text; outline: 2px dashed var(--gold); outline-offset: 10px; }
+
+.qhead { display: flex; align-items: center; gap: 12px; background: var(--bg-soft); border-bottom: 2px dashed var(--line-strong); padding: 0 8px 0 0; margin-bottom: 18px; }
+.qhead .qnum { background: var(--vault); color: #fff; font-weight: 700; min-width: 38px; text-align: center; padding: 7px 8px; }
+.qhead .mark-btn { background: none; border: none; display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--ink); }
+.qhead .mark-btn svg { width: 18px; height: 18px; stroke: var(--ink); fill: none; stroke-width: 1.8; }
+.qhead .mark-btn.on svg { fill: var(--mark); stroke: var(--mark); }
+.qhead .spacer { flex: 1; }
+.qhead .elim-btn { border: 1px solid var(--line-strong); background: #fff; border-radius: 6px; font-size: 12px; font-weight: 700; padding: 3px 7px; text-decoration: line-through; }
+.qhead .elim-btn.on { background: var(--vault-2); color: #fff; border-color: var(--vault-2); }
+
+.stem { font-family: var(--serif); font-size: 18px; line-height: 1.55; margin-bottom: 18px; }
+.choices { display: flex; flex-direction: column; gap: 12px; }
+.choice { display: flex; align-items: center; gap: 10px; }
+.choice-main { flex: 1; display: flex; align-items: center; gap: 14px; text-align: left; background: #fff; border: 1.5px solid var(--line-strong); border-radius: var(--radius); padding: 12px 16px; font-family: var(--serif); font-size: 17px; min-height: 54px; }
+@media (hover: hover) { .choice-main:hover { border-color: var(--select); } }
+.choice .letter { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid var(--ink); display: grid; place-items: center; font-family: var(--sans); font-weight: 700; font-size: 14px; }
+.choice .ctext img { max-height: 220px; max-width: 100%; display: block; }
+.choice.selected .choice-main { border: 3px solid var(--select); background: var(--select-bg); padding: 10.5px 14.5px; }
+.choice.selected .letter { background: var(--select); border-color: var(--select); color: #fff; }
+.choice.struck .choice-main { opacity: .45; }
+.choice.struck .ctext { text-decoration: line-through; }
+.choice.struck .ctext img { filter: grayscale(1); }
+.strike-btn { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid var(--line-strong); background: #fff; font-size: 13px; font-weight: 700; text-decoration: line-through; }
+.choice.struck .strike-btn { text-decoration: none; font-size: 11px; width: auto; border-radius: 6px; padding: 0 6px; }
+
+.spr-dirs { font-size: 15px; line-height: 1.55; }
+.spr-dirs h3 { margin-top: 0; }
+.spr-dirs table { border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+.spr-dirs th, .spr-dirs td { border: 1px solid var(--line-strong); padding: 6px 10px; text-align: left; }
+.spr-box input { font-size: 22px; font-family: var(--sans); width: 190px; padding: 10px 12px; border: 2px solid var(--ink); border-radius: 8px; }
+.spr-box .err { color: var(--bad); font-size: 13px; min-height: 18px; margin-top: 6px; }
+.spr-preview { margin-top: 14px; font-size: 15px; color: var(--ink-soft); display: flex; align-items: center; gap: 10px; }
+.frac { display: inline-flex; flex-direction: column; align-items: center; font-size: 20px; color: var(--ink); vertical-align: middle; }
+.frac span:first-child { border-bottom: 2px solid var(--ink); padding: 0 4px; }
+
+/* ---------- popovers / modals ---------- */
+.popover { position: absolute; bottom: 70px; left: 50%; transform: translateX(-50%); background: #fff; border-radius: 14px; box-shadow: 0 12px 40px rgba(10, 20, 40, .28); padding: 18px 22px 22px; width: min(620px, 94vw); z-index: 30; color: var(--ink); }
+.popover h3 { margin: 0 0 6px; text-align: center; font-size: 16px; }
+.legend { display: flex; justify-content: center; gap: 18px; font-size: 13px; color: var(--ink-soft); margin: 8px 0 14px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.qgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 10px; }
+.qcell { position: relative; height: 40px; border: 1.5px dashed var(--line-strong); background: #fff; border-radius: 4px; font-weight: 700; color: var(--select); }
+.qcell.answered { border: 1.5px solid var(--select); background: var(--select); color: #fff; }
+.qcell.current::before { content: ""; position: absolute; top: -12px; left: 50%; margin-left: -8px; width: 16px; height: 16px; background: no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2c-4 0-7 3-7 7 0 5 7 13 7 13s7-8 7-13c0-4-3-7-7-7z' fill='%2318233d'/%3E%3C/svg%3E"); }
+.qcell.marked::after { content: ""; position: absolute; top: -6px; right: -6px; width: 13px; height: 13px; background: var(--mark); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 75%, 0 100%); }
+.popover .center { text-align: center; margin-top: 16px; }
+
+.modal-back { position: fixed; inset: 0; background: rgba(10, 18, 35, .55); display: grid; place-items: center; z-index: 50; }
+.modal { background: #fff; border-radius: 14px; max-width: 720px; width: 92vw; max-height: 86vh; overflow-y: auto; padding: 26px 30px; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+.modal h2 { margin-top: 0; }
+.modal .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
+
+.floating { position: absolute; z-index: 40; background: #fff; border-radius: 12px; box-shadow: 0 12px 40px rgba(10, 20, 40, .3); display: flex; flex-direction: column; overflow: hidden; }
+.floating .fhead { background: var(--vault); color: #fff; padding: 8px 12px; display: flex; align-items: center; gap: 8px; cursor: move; user-select: none; font-weight: 600; font-size: 14px; }
+.floating .fhead .spacer { flex: 1; }
+.floating .fhead button { background: none; border: 1px solid rgba(255,255,255,.4); color: #fff; border-radius: 6px; font-size: 12px; padding: 2px 8px; }
+.floating .fbody { flex: 1; overflow: auto; }
+#calc { width: 100%; height: 100%; }
+.ref { padding: 16px; }
+.ref-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.ref-grid figure { margin: 0; text-align: center; font-size: 14px; }
+.ref-grid svg { width: 100%; height: 70px; }
+.ref-grid svg * { fill: none; stroke: var(--ink); stroke-width: 1.4; }
+.ref-grid svg text { fill: var(--ink); stroke: none; font-size: 10px; font-family: var(--serif); font-style: italic; }
+.ref-facts { font-size: 14px; line-height: 1.7; margin: 14px 0 0; }
+
+/* ---------- module review page ---------- */
+.review-page { max-width: 760px; margin: 0 auto; padding: 40px 30px; text-align: center; }
+.review-page .card { text-align: left; margin-top: 24px; }
+
+/* ---------- break / interstitial ---------- */
+.interstitial { height: 100%; display: grid; place-items: center; background: var(--vault); color: #fff; text-align: center; }
+.interstitial .big { font-size: 56px; font-weight: 800; color: var(--gold); font-variant-numeric: tabular-nums; }
+.interstitial p { opacity: .85; max-width: 520px; line-height: 1.6; }
+
+/* ---------- results ---------- */
+.results { max-width: 1000px; margin: 0 auto; padding: 30px 24px 60px; }
+.scorebox { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 18px 0 8px; }
+.score { background: var(--vault); color: #fff; border-radius: var(--radius); padding: 18px; text-align: center; }
+.score .n { font-size: 34px; font-weight: 800; color: var(--gold); }
+.score .l { font-size: 13px; opacity: .85; }
+.score .r { font-size: 13px; opacity: .7; margin-top: 4px; }
+.qresults { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 8px; margin: 10px 0 24px; }
+.qres { height: 40px; border-radius: 6px; border: none; font-weight: 700; color: #fff; }
+.qres.right { background: var(--good); }
+.qres.wrong { background: var(--bad); }
+.qres.blank { background: #8b93a5; }
+.skills { width: 100%; border-collapse: collapse; font-size: 14px; }
+.skills td, .skills th { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: left; }
+.bar { height: 8px; background: var(--bg-soft); border-radius: 4px; overflow: hidden; width: 160px; }
+.bar i { display: block; height: 100%; background: var(--vault-2); }
+.explain { font-size: 15px; line-height: 1.55; }
+.explain img { max-width: 100%; display: block; }
+.tag { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--bg-soft); color: var(--ink-soft); margin-right: 6px; }
+.verdict { font-weight: 700; }
+.verdict.right { color: var(--good); }
+.verdict.wrong { color: var(--bad); }
+.choice.correct .choice-main { border: 3px solid var(--good); }
+.choice.yours-wrong .choice-main { border: 3px solid var(--bad); }
+.footer-note { font-size: 12px; color: var(--ink-soft); text-align: center; padding: 16px; }
+
+.choices.grid { display: grid; grid-template-columns: 1fr 1fr; }
+.choices.grid .choice .ctext img { max-height: 260px; }
+.floating .fbody iframe { display: block; width: 100%; height: 100%; }
+
+/* built-in graphing calculator */
+.gc { display: flex; flex-direction: column; height: 100%; }
+.gc-rows { max-height: 40%; overflow-y: auto; border-bottom: 1px solid var(--line); }
+.gc-row { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--line); }
+.gc-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.gc-in { flex: 1; min-width: 0; font: 16px var(--serif); border: none; outline: none; padding: 4px 0; }
+.gc-out { font-size: 13px; color: var(--ink-soft); white-space: nowrap; }
+.gc-out.err { color: var(--bad); font-weight: 700; }
+.gc-x { background: none; border: none; color: var(--ink-soft); font-size: 18px; }
+.gc-bar { display: flex; gap: 6px; padding: 6px 10px; align-items: center; border-bottom: 1px solid var(--line); }
+.gc-spacer { flex: 1; }
+.gc-canvas { flex: 1; width: 100%; min-height: 0; cursor: grab; display: block; }
+
+/* ---------- lesson practice sets (original banks, HTML + MathJax) ---------- */
+.test-card .kicker { font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-soft); margin-bottom: 4px; }
+.bank-stem p { margin: 0 0 12px; }
+.bank-stem figure { margin: 6px 0 14px; }
+.bank-stem figure svg { width: 100%; max-width: 340px; height: auto; display: block; }
+table.data { border-collapse: collapse; margin: 6px 0 14px; font-family: var(--sans); font-size: 15px; }
+table.data th, table.data td { border: 1px solid var(--line-strong); padding: 5px 12px; text-align: center; }
+table.data th { background: var(--bg-soft); font-weight: 600; }
+.choice .ctext { font-family: var(--serif); font-size: 17px; line-height: 1.45; }
+mjx-container[jax="SVG"] { direction: ltr; position: relative; display: inline-block; }
+/* MathJax's hidden copy for screen readers (its own stylesheet isn't loaded when typesetting with tex2svg) */
+mjx-assistive-mml { position: absolute !important; top: 0; left: 0; clip: rect(1px, 1px, 1px, 1px); padding: 1px 0 0 0 !important; border: 0 !important; display: block !important; width: auto !important; overflow: hidden !important; user-select: none; }
+mjx-container[jax="SVG"] > svg { overflow: visible; }
+.desmos-box { background: #eef6ef; border: 1px solid #9cc5a5; border-radius: 8px; padding: 10px 14px; margin-top: 12px; font-size: 15px; }
+.desmos-box b { color: #1e6b45; }
+.desmos-box ol { margin: 6px 0 0 20px; padding: 0; }
+.calc-note { font-size: 13px; line-height: 1.4; padding: 8px 12px; background: var(--bg-soft); border-bottom: 1px solid var(--line); }
+.calc-note a { color: var(--vault-2); font-weight: 600; }
+.scorebox.one { grid-template-columns: minmax(0, 320px); }
+.score .n small { font-size: 20px; opacity: .8; }
+.floating { max-width: calc(100vw - 16px); }
+
+/* ---------- narrow screens (phones) ---------- */
+@media (max-width: 720px) {
+  .topbar, .bottombar { padding: 8px 12px; gap: 6px; }
+  .topbar .title { font-size: 14px; }
+  .timer .clock { font-size: 18px; }
+  .tool { padding: 2px 4px; font-size: 11px; }
+  .bottombar .who { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .split { display: flex; flex-direction: column; overflow-y: auto; height: 100%; }
+  .split .pane { flex: none; }
+  .split .divider { display: none; }
+  .pane { overflow: visible; padding: 20px 16px; }
+  .split .pane.spr-dirs { order: 2; border-top: 1px solid var(--line); }
+  .single .col { padding: 20px 16px 40px; }
+  .stem { font-size: 17px; }
+  .field input, .field select { min-width: 0; width: 100%; }
+  .home, .results { padding-left: 16px; padding-right: 16px; }
+  .scorebox { grid-template-columns: 1fr; }
+  .modal { padding: 20px 18px; }
+}
+.floating .fbody:has(.calc-note) { display: flex; flex-direction: column; overflow: hidden; }
+.floating .fbody:has(.calc-note) > .gc { flex: 1; min-height: 0; height: auto; }
+
+/* ---------- touch (tablets) ---------- */
+@media (hover: hover) { .tool:hover { background: var(--vault-2); } }
+.gc-canvas, .divider, .floating .fhead { touch-action: none; }
+.gc-keys { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 10px; border-bottom: 1px solid var(--line); background: var(--bg-soft); }
+.gc-key { min-width: 36px; height: 34px; padding: 0 6px; border: 1px solid var(--line-strong); border-radius: 6px; background: #fff; font: 15px var(--serif); }
+.gc-key:active, .spr-key:active { background: var(--select-bg); }
+.spr-box { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 10px; }
+.spr-box .err, .spr-box .spr-preview { flex-basis: 100%; }
+.spr-keys { display: flex; gap: 6px; align-self: center; }
+.spr-key { width: 46px; height: 46px; border: 1.5px solid var(--line-strong); border-radius: 8px; background: #fff; font-size: 22px; font-weight: 700; }
+@media (pointer: coarse) {
+  .btn.small { min-height: 40px; }
+  .timer button { padding: 6px 14px; font-size: 13px; }
+  .topbar .dir-btn { padding: 8px 0; }
+  .qhead .mark-btn { min-height: 40px; }
+  .qhead .elim-btn { min-height: 34px; padding: 4px 10px; }
+  .strike-btn { width: 40px; height: 40px; }
+  .gc-x { min-width: 40px; min-height: 36px; }
+  .gc-key { min-width: 44px; height: 42px; font-size: 17px; }
+  .floating .fhead { padding: 10px 12px; }
+  .floating .fhead button { min-height: 34px; padding: 4px 12px; font-size: 13px; }
+  .qcell { height: 46px; }
+}
+
+/* ---------- anchor clues, hints, mixed lesson sets ---------- */
+.kicker { font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-soft); }
+.qhead { flex-wrap: wrap; row-gap: 6px; }
+.scaf-btn { background: #fff; border: 1px solid var(--line-strong); border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px 4px 8px; font-size: 14px; color: var(--ink); }
+.scaf-btn svg, .scaf-title svg, .anchor-btn svg, .review-scaf h3 svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.scaf-btn.used { border-color: #b8862a; box-shadow: inset 0 -2px 0 var(--gold); }
+.scaf-btn.on { background: var(--vault-2); border-color: var(--vault-2); color: #fff; box-shadow: none; }
+@media (hover: hover) { .scaf-btn:hover { border-color: var(--vault-2); } }
+.scaffold { border: 1px solid #e0c98a; background: #fffaf0; border-radius: var(--radius); padding: 12px 16px; margin: -6px 0 18px; font-family: var(--sans); font-size: 15px; line-height: 1.5; }
+.scaf-title { display: flex; align-items: center; gap: 8px; font-weight: 700; color: #7a5200; margin-bottom: 6px; }
+.scaf-close { margin-left: auto; background: #fff; border: 1px solid var(--line-strong); border-radius: 999px; padding: 3px 12px; font-size: 13px; font-weight: 600; color: var(--ink); }
+.hint-box p { margin: 0 0 6px; }
+.clue-card { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--gold); border-radius: 8px; padding: 10px 14px; margin: 8px 0; font-family: var(--sans); font-size: 15px; line-height: 1.5; }
+.clue-card.linked { border-left-color: var(--vault-2); }
+.clue-h { display: flex; align-items: center; gap: 8px; }
+.clue-h b { flex: 1; min-width: 0; }
+.clue-n { width: 24px; height: 24px; border-radius: 50%; background: var(--vault); color: var(--gold); display: grid; place-items: center; font-size: 12px; font-weight: 800; flex: none; }
+.clue-card ol { margin: 6px 0 4px 20px; padding: 0; }
+.clue-card li { margin: 2px 0; }
+.clue-card .watch { margin: 6px 0 0; font-size: 14px; color: #8a3b12; }
+.clue-card .see { margin: 8px 0 0; font-size: 13px; color: var(--ink-soft); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.see-link { background: var(--bg-soft); border: 1px dashed var(--line-strong); border-radius: 999px; padding: 3px 10px; font-size: 13px; color: var(--vault-2); text-align: left; }
+@media (hover: hover) { .see-link:hover { border-style: solid; border-color: var(--vault-2); } }
+.review-scaf { margin-top: 18px; border-top: 1px solid var(--line); }
+.review-scaf h3 { display: flex; align-items: center; gap: 8px; }
+.review-scaf .scaffold { margin: 10px 0 0; }
+.scaf-used { font-size: 14px; color: var(--ink-soft); margin: 0 0 6px; }
+.anchor-page h1 { display: flex; align-items: center; gap: 10px; font-size: 26px; margin: 4px 0 6px; }
+.anchor-page h1 svg { width: 36px; height: 36px; stroke: #b8862a; fill: none; stroke-width: 1.6; stroke-linecap: round; flex: none; }
+.anchor-page .intro { color: var(--ink-soft); max-width: 640px; margin: 0; }
+.clue-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; margin-top: 22px; align-items: start; }
+.clue-grid .clue-card { margin: 0; scroll-margin: 90px; }
+.clue-card.flash { animation: clue-flash 1.6s ease-out; }
+@keyframes clue-flash { 0% { box-shadow: 0 0 0 5px var(--gold); } 100% { box-shadow: 0 0 0 0 rgba(226, 179, 60, 0); } }
+.unit-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 4px 0 10px; }
+.unit-head h3 { margin: 0; font-size: 16px; }
+.anchor-btn { display: inline-flex; align-items: center; gap: 6px; }
+.mixbar { display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap; padding: 12px 16px; margin-bottom: 14px; background: var(--bg-soft); }
+.mixbar .mix-info { flex: 1; font-size: 14px; color: var(--ink-soft); min-width: 200px; }
+.pick, .pick-all { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+.pick input, .pick-all input { width: 20px; height: 20px; margin: 0; accent-color: var(--vault-2); }
+.test-card.picked { border-color: var(--vault-2); box-shadow: inset 0 0 0 1px var(--vault-2); }
+.qres { position: relative; }
+.qres .sc-dot { position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); }
+@media (max-width: 720px) {
+  .scaf-btn span { display: none; }
+  .scaf-btn { padding: 4px 8px; }
+  .clue-grid { grid-template-columns: 1fr; }
+}
+@media (pointer: coarse) {
+  .scaf-btn { min-height: 40px; }
+  .scaf-close { min-height: 34px; }
+  .see-link { min-height: 36px; }
+  .pick input, .pick-all input { width: 24px; height: 24px; }
+}
+.anchor-page #home-btn { white-space: nowrap; flex: none; }
+
+/* ---------- anchor chart map: strands as overlapping circles, clues as chips, twine threads ---------- */
+.clue-card.banded { background-image: var(--band); background-size: 100% 4px; background-repeat: no-repeat; padding-top: 13px; }
+.amap-wrap { position: relative; margin-top: 18px; container-type: inline-size; }
+.amap { position: relative; width: 100%; user-select: none; }
+.amap svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.amap-label { font: 700 26px var(--sans); text-anchor: middle; dominant-baseline: middle; letter-spacing: .02em; }
+.amap .thread { fill: none; stroke: #b8862a; stroke-width: 2.6; stroke-linecap: round; opacity: .38; transition: opacity .2s, stroke-width .2s; }
+.amap.focus .thread { opacity: .1; }
+.amap.focus .thread.lit { opacity: .95; stroke-width: 4.5; }
+.amap-chip { position: absolute; display: flex; align-items: center; gap: 6px; padding: 0 8px 3px; background: #fff; background-image: var(--band);
+  background-size: 100% 4px; background-position: bottom; background-repeat: no-repeat; border: 1px solid var(--line-strong); border-radius: 8px;
+  font-size: clamp(11px, 1.45cqw, 14.5px); font-weight: 600; line-height: 1.15; text-align: left; color: var(--ink);
+  box-shadow: 0 1px 3px rgba(24, 35, 61, .12); transition: opacity .2s, box-shadow .2s, transform .2s; overflow: hidden; }
+.amap-chip .clue-n { width: 2em; height: 2em; font-size: .85em; }
+.amap-chip .amap-t { min-width: 0; }
+@media (hover: hover) { .amap-chip:hover { box-shadow: 0 0 0 2px var(--vault-2); } }
+.amap.focus .amap-chip { opacity: .45; }
+.amap.focus .amap-chip.near { opacity: 1; box-shadow: 0 0 0 2px #b8862a; }
+.amap.focus .amap-chip.on { opacity: 1; box-shadow: 0 0 0 3px var(--vault-2); transform: scale(1.06); z-index: 2; }
+.amap-pop { position: absolute; z-index: 5; width: min(400px, 44%); left: 1%; max-height: 80%; overflow-y: auto;
+  background: #fff; border-radius: 12px; box-shadow: 0 10px 34px rgba(24, 35, 61, .28); padding: 8px 10px 10px; }
+.amap-pop.right { left: auto; right: 1%; }
+.amap-pop .clue-card { margin: 0; border: none; box-shadow: none; }
+.amap-close { float: right; margin: 4px 2px 6px 8px; }
+h2.all-clues { margin-top: 30px; }
+@container (max-width: 640px) {
+  .amap-chip { justify-content: center; padding: 0 0 3px; border-radius: 6px; }
+  .amap-chip .amap-t { display: none; }
+  .amap-chip { border-radius: 5px; box-shadow: none; }
+  .amap-chip .clue-n { font-size: 9.5px; width: auto; height: auto; background: none; color: var(--ink); font-weight: 800; }
+  .amap-label { font-size: 30px; }
+  .amap-pop, .amap-pop.right { position: static; width: auto; max-height: none; margin-top: 10px; box-shadow: 0 2px 12px rgba(24, 35, 61, .18); }
+}
+
+/* ---------- practice settings: difficulty and length sliders ---------- */
+.settings { padding: 14px 18px 10px; margin-bottom: 18px; }
+.set-row { display: grid; grid-template-columns: 92px 1fr 76px; align-items: center; gap: 12px; }
+.set-row + .set-ticks + .set-row { margin-top: 12px; }
+.set-row label { font-weight: 700; font-size: 14px; }
+.set-row input[type=range] { width: 100%; accent-color: var(--vault-2); height: 28px; margin: 0; }
+.set-row output { font-weight: 700; font-size: 14px; color: var(--vault-2); text-align: right; }
+.set-ticks { display: flex; justify-content: space-between; margin: -2px 88px 0 104px; font-size: 11.5px; color: var(--ink-soft); }
+.set-ticks span { width: 0; display: flex; justify-content: center; white-space: nowrap; }
+.set-note { margin: 10px 0 0; font-size: 13px; color: var(--ink-soft); }
+@media (max-width: 560px) {
+  .set-row { grid-template-columns: 76px 1fr 60px; gap: 8px; }
+  .set-ticks { margin: -2px 68px 0 84px; font-size: 10px; }
+  .set-ticks span:nth-child(2n) { visibility: hidden; }
+}
+@media (pointer: coarse) { .set-row input[type=range] { height: 36px; } }
+
+/* classroom edition: turning in results */
+.turnin { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin: 16px 0; border-left: 5px solid var(--gold); background: #fff8e6; }
+.turnin.sent { border-left-color: #2e8b57; background: #f0f8f3; }
+.turnin .note { margin-top: 4px; display: inline-block; }
+.tag.warn { background: #fdecc8; color: #7a5200; }
+
+</style>
+<div id="app"></div>
+<div id="modal-root"></div>
+<script>// MathJax settings for the lesson practice sets. Must load before MathJax itself.
+// SVG output needs no web fonts, so it also works inside a claude.ai artifact.
+window.MathJax = {
+  tex: { inlineMath: [["\\(", "\\)"]] },
+  svg: { fontCache: "local" },
+  startup: {
+    typeset: false,
+    ready() {
+      window.MathJax.startup.defaultReady();
+      window.MathJax.startup.promise.then(() => window.dispatchEvent(new Event("satv-math-ready")));
+    },
+  },
+};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/12.4.1/math.min.js"></script>
+<script>// SAT Vault settings.
+window.SATV_CONFIG = {
+  // Desmos graphing calculator.
+  // With no API key, SAT Vault embeds Desmos's free online calculator page (needs internet).
+  // If you buy a Desmos API plan, paste the key here to use the API version instead,
+  // which also remembers calculator work between visits.
+  desmosApiKey: "",
+  desmosVersion: "v1.11",
+
+  // "desmos" (default) or "builtin" (SAT Vault's own graphing calculator, used where
+  // Desmos can't load, such as a claude.ai artifact).
+  calculator: "desmos",
+
+  // Set true where the page can't start file downloads (hides the CSV buttons).
+  noDownloads: false,
+
+  // Minutes per module, from the paper practice-test booklets' general directions.
+  minutes: { rw: 39, math: 43, break: 10 },
+
+  // Lesson practice sets, single or mixed: minutes allowed per question (about the SAT's math pace).
+  minutesPerPracticeQuestion: 1.6,
+
+  // Warn when this many minutes remain in a module.
+  warnAtMinutes: 5,
+};
+
+Object.assign(window.SATV_CONFIG, { calculator: "desmos", noDownloads: true, edition: "class", banksUrl: "banks.json", resultsUrl: "" });
+window.SATV_MANIFEST = [];
+</script>
+<script>// Grading for multiple-choice and student-produced response (SPR) answers.
+// SPR rules follow the SAT's published entry rules: up to 5 characters for a positive
+// answer and 6 for a negative one; a decimal that fills every space may be truncated
+// or rounded; fractions and decimals are interchangeable.
+(function () {
+  const MAX_POS = 5, MAX_NEG = 6;
+
+  // Parse "3", "-2.5", ".75", "7/2", "-1/3" -> {num, den} as exact rational, or null.
+  function parseExact(s) {
+    s = String(s).trim().replace(/\u2212/g, "-");
+    let m = s.match(/^(-?)(\d+)\/(\d+)$/);
+    if (m) {
+      const den = BigInt(m[3]);
+      if (den === 0n) return null;
+      return norm({ num: BigInt(m[2]) * (m[1] ? -1n : 1n), den });
+    }
+    m = s.match(/^(-?)(\d*)(?:\.(\d*))?$/);
+    if (!m || (m[2] === "" && (m[3] === undefined || m[3] === ""))) return null;
+    const dec = m[3] || "";
+    const num = BigInt((m[2] || "0") + dec) * (m[1] ? -1n : 1n);
+    return norm({ num, den: 10n ** BigInt(dec.length) });
+  }
+
+  function gcd(a, b) { a = a < 0n ? -a : a; b = b < 0n ? -b : b; while (b) { [a, b] = [b, a % b]; } return a; }
+  function norm(r) { if (r.num === 0n) return { num: 0n, den: 1n }; const g = gcd(r.num, r.den); return { num: r.num / g, den: r.den / g }; }
+  function eq(a, b) { return a.num === b.num && a.den === b.den; }
+
+  // Decimal places in an entry like ".3928" or "-0.39"; null for fractions/integers.
+  function decimals(s) { const m = String(s).match(/\.(\d+)$/); return m ? m[1].length : null; }
+
+  // value of r truncated / rounded to d decimal places, as a rational
+  function truncRound(r, d) {
+    const scale = 10n ** BigInt(d);
+    const scaled = r.num * scale;
+    const neg = scaled < 0n;
+    const abs = neg ? -scaled : scaled;
+    const t = abs / r.den;
+    const remainder2 = (abs % r.den) * 2n;
+    const rounded = remainder2 >= r.den ? t + 1n : t;
+    const sign = neg ? -1n : 1n;
+    return [norm({ num: sign * t, den: scale }), norm({ num: sign * rounded, den: scale })];
+  }
+
+  function validEntry(s) {
+    s = String(s).trim();
+    if (!s) return { ok: false, reason: "" };
+    if (!/^-?[0-9./]+$/.test(s)) return { ok: false, reason: "Use only digits, a decimal point, a fraction bar (/), and a negative sign." };
+    const max = s.startsWith("-") ? MAX_NEG : MAX_POS;
+    if (s.length > max) return { ok: false, reason: `Too many characters (limit ${max}).` };
+    if ((s.match(/\//g) || []).length > 1 || (s.match(/\./g) || []).length > 1) return { ok: false, reason: "That isn't a single number." };
+    if (/\/.*\./.test(s) || /\..*\//.test(s)) return { ok: false, reason: "Don't mix a decimal point and a fraction bar." };
+    if (parseExact(s) === null) return { ok: false, reason: "That isn't a number." };
+    return { ok: true, reason: "" };
+  }
+
+  function gradeSpr(entry, accepted) {
+    if (!validEntry(entry).ok) return false;
+    const val = parseExact(entry);
+    const targets = accepted.map(parseExact).filter(Boolean);
+    if (targets.some(t => eq(t, val))) return true;
+    const d = decimals(entry);
+    const max = String(entry).trim().startsWith("-") ? MAX_NEG : MAX_POS;
+    if (d !== null && String(entry).trim().length === max) {
+      // a decimal that fills every space may be truncated or rounded
+      return targets.some(t => truncRound(t, d).some(x => eq(x, val)));
+    }
+    return false;
+  }
+
+  function grade(question, response) {
+    if (response === undefined || response === null || response === "") return false;
+    if (question.type === "spr") return gradeSpr(response, question.answer);
+    return response === question.answer;
+  }
+
+  // How the entry will be scored, for the on-screen preview: "7/2" -> fraction parts
+  function preview(s) {
+    s = String(s || "").trim();
+    const m = s.match(/^(-?)(\d*)\/(\d*)$/);
+    if (m) return { kind: "fraction", sign: m[1], num: m[2], den: m[3] };
+    return { kind: "plain", text: s };
+  }
+
+  window.SATV_GRADING = { grade, gradeSpr, validEntry, preview, parseExact };
+})();
+</script>
+<script>// Math reference sheet: the standard formulas the SAT provides, in SAT Vault's own layout.
+window.SATV_REFERENCE = `
+<div class="ref">
+  <div class="ref-grid">
+    <figure>
+      <svg viewBox="0 0 90 70"><circle cx="45" cy="35" r="26"/><line x1="45" y1="35" x2="71" y2="35"/><text x="54" y="31">r</text></svg>
+      <figcaption>A = &pi;r<sup>2</sup><br>C = 2&pi;r</figcaption>
+    </figure>
+    <figure>
+      <svg viewBox="0 0 90 70"><rect x="12" y="15" width="66" height="40"/><text x="42" y="68">&#8467;</text><text x="81" y="38">w</text></svg>
+      <figcaption>A = &#8467;w</figcaption>
+    </figure>
+    <figure>
+      <svg viewBox="0 0 90 70"><polygon points="10,58 80,58 30,12"/><line x1="30" y1="12" x2="30" y2="58" stroke-dasharray="3 2"/><text x="33" y="40">h</text><text x="43" y="69">b</text></svg>
+      <figcaption>A = &frac12;bh</figcaption>
+    </figure>
+    <figure>
+      <svg viewBox="0 0 90 70"><polygon points="12,58 78,58 12,14"/><polyline points="12,50 20,50 20,58"/><text x="2" y="38">a</text><text x="43" y="69">b</text><text x="48" y="32">c</text></svg>
+      <figcaption>c<sup>2</sup> = a<sup>2</sup> + b<sup>2</sup></figcaption>
+    </figure>
+    <figure>
+      <svg viewBox="0 0 100 70"><polygon points="12,58 88,58 12,14"/><polyline points="12,50 20,50 20,58"/><text x="1" y="38">x</text><text x="40" y="69">x&#8730;3</text><text x="52" y="31">2x</text><text x="15" y="27" font-size="8">60&deg;</text><text x="66" y="55" font-size="8">30&deg;</text></svg>
+      <figcaption>Special right triangle</figcaption>
+    </figure>
+    <figure>
+      <svg viewBox="0 0 90 70"><polygon points="12,58 64,58 12,6"/><polyline points="12,50 20,50 20,58"/><text x="2" y="34">s</text><text x="36" y="69">s</text><text x="42" y="28">s&#8730;2</text><text x="15" y="20" font-size="8">45&deg;</text><text x="46" y="55" font-size="8">45&deg;</text></svg>
+      <figcaption>Special right triangle</figcaption>
+    </figure>
+    <figure>
+      <svg viewBox="0 0 90 70"><rect x="14" y="24" width="48" height="34"/><polyline points="14,24 30,10 78,10 62,24"/><polyline points="78,10 78,44 62,58"/><text x="34" y="68">&#8467;</text><text x="72" y="58">w</text><text x="2" y="44">h</text></svg>
+      <figcaption>V = &#8467;wh</figcaption>
+    </figure>
+    <figure>
+      <svg viewBox="0 0 90 70"><ellipse cx="45" cy="14" rx="26" ry="7"/><ellipse cx="45" cy="56" rx="26" ry="7"/><line x1="19" y1="14" x2="19" y2="56"/><line x1="71" y1="14" x2="71" y2="56"/><line x1="45" y1="14" x2="71" y2="14"/><text x="54" y="11">r</text><text x="74" y="38">h</text></svg>
+      <figcaption>V = &pi;r<sup>2</sup>h</figcaption>
+    </figure>
+    <figure>
+      <svg viewBox="0 0 90 70"><circle cx="45" cy="35" r="26"/><ellipse cx="45" cy="35" rx="26" ry="7" stroke-dasharray="3 2"/><line x1="45" y1="35" x2="71" y2="35"/><text x="54" y="31">r</text></svg>
+      <figcaption>V = <sup>4</sup>&frasl;<sub>3</sub>&pi;r<sup>3</sup></figcaption>
+    </figure>
+    <figure>
+      <svg viewBox="0 0 90 70"><ellipse cx="45" cy="56" rx="26" ry="7"/><line x1="19" y1="56" x2="45" y2="8"/><line x1="71" y1="56" x2="45" y2="8"/><line x1="45" y1="8" x2="45" y2="56" stroke-dasharray="3 2"/><line x1="45" y1="56" x2="71" y2="56"/><text x="48" y="36">h</text><text x="56" y="53">r</text></svg>
+      <figcaption>V = <sup>1</sup>&frasl;<sub>3</sub>&pi;r<sup>2</sup>h</figcaption>
+    </figure>
+    <figure>
+      <svg viewBox="0 0 90 70"><polygon points="14,58 62,58 78,44 45,6"/><line x1="14" y1="58" x2="45" y2="6"/><line x1="62" y1="58" x2="45" y2="6"/><polyline points="14,58 30,44 78,44" stroke-dasharray="3 2"/><text x="34" y="68">&#8467;</text><text x="72" y="57">w</text><text x="48" y="34">h</text></svg>
+      <figcaption>V = <sup>1</sup>&frasl;<sub>3</sub>&#8467;wh</figcaption>
+    </figure>
+  </div>
+  <ul class="ref-facts">
+    <li>A circle has 360 degrees of arc.</li>
+    <li>A circle has 2&pi; radians of arc.</li>
+    <li>The angles of a triangle add up to 180 degrees.</li>
+  </ul>
+</div>`;
+</script>
+<script>// Built-in graphing calculator, used where Desmos can't load (e.g. a claude.ai artifact).
+// Needs math.js (window.math). Each row is an expression:
+//   2^10/4          -> shows the value
+//   a = 3           -> defines a for later rows
+//   y = a x^2 - 4   -> graphs it (also "f(x) = ...", or any expression in x)
+(function () {
+  // On-screen math keys, so a tablet's pop-up keyboard isn't needed for symbols: [label, text to insert]
+  // (labels use HTML entities so they show correctly whatever the page's character set)
+  const KEYS = [["<i>x</i>", "x"], ["<i>y</i>", "y"], ["=", "="], ["&#9633;&sup2;", "^2"], ["&#9633;<sup>n</sup>", "^"], ["(", "("], [")", ")"],
+    ["&radic;", "sqrt("], ["&divide;", "/"], ["&times;", "*"], ["&minus;", "-"], ["+", "+"], [".", "."], ["&pi;", "pi"], ["&#9003;", "BACK"]];
+  function mount(root) {
+    root.innerHTML = `
+      <div class="gc">
+        <div class="gc-rows"></div>
+        <div class="gc-keys">${KEYS.map(([label, ins], i) => `<button class="gc-key" data-k="${i}" tabindex="-1">${label}</button>`).join("")}</div>
+        <div class="gc-bar"><button class="btn small" data-act="add">+ Add expression</button>
+          <span class="gc-spacer"></span>
+          <button class="btn small" data-act="in" title="Zoom in">+</button>
+          <button class="btn small" data-act="out" title="Zoom out">&minus;</button>
+          <button class="btn small" data-act="home" title="Reset view">Reset</button></div>
+        <canvas class="gc-canvas"></canvas>
+      </div>`;
+    const rowsEl = root.querySelector(".gc-rows");
+    const canvas = root.querySelector(".gc-canvas");
+    const ctx = canvas.getContext("2d");
+    const COLORS = ["#c0392b", "#2f5fd0", "#1e7d4f", "#8e44ad", "#d35400", "#16a085"];
+    let view = { cx: 0, cy: 0, scale: 30 }; // pixels per unit
+    let compiled = [];
+
+    function addRow(text = "") {
+      const row = document.createElement("div");
+      row.className = "gc-row";
+      const i = rowsEl.children.length;
+      row.innerHTML = `<span class="gc-dot" style="background:${COLORS[i % COLORS.length]}"></span>
+        <input class="gc-in" spellcheck="false" autocomplete="off" placeholder="e.g. y = 2x + 1">
+        <span class="gc-out"></span><button class="gc-x" title="Remove">&times;</button>`;
+      row.querySelector(".gc-in").value = text;
+      row.querySelector(".gc-in").addEventListener("input", update);
+      row.querySelector(".gc-in").addEventListener("focus", e => { active = e.target; });
+      row.querySelector(".gc-in").addEventListener("keydown", e => { if (e.key === "Enter") { addRow(); rowsEl.lastChild.querySelector("input").focus(); } });
+      row.querySelector(".gc-x").onclick = () => { row.remove(); if (!rowsEl.children.length) addRow(); update(); };
+      rowsEl.appendChild(row);
+      update();
+    }
+
+    // implicit multiplication like "2x" and "3(x+1)" is handled by math.js
+    function update() {
+      const scope = {};
+      compiled = [];
+      probe = null;
+      Array.from(rowsEl.children).forEach((row, i) => {
+        const out = row.querySelector(".gc-out");
+        let src = row.querySelector(".gc-in").value.trim();
+        out.textContent = ""; out.classList.remove("err");
+        if (!src) return;
+        try {
+          let fn = null;
+          const m = src.match(/^\s*(?:y|[a-zA-Z]\s*\(\s*x\s*\))\s*=\s*(.+)$/);
+          if (m) fn = m[1];
+          else if (/^[a-zA-Z_]\w*\s*=/.test(src)) {          // a = 3
+            const v = math.evaluate(src, scope);
+            out.textContent = "= " + fmt(v);
+            return;
+          } else if (/\bx\b/.test(src.replace(/\bexp\b|\bmax\b/g, ""))) fn = src;
+          if (fn) {
+            const code = math.compile(fn);
+            const frozen = Object.assign({}, scope);
+            code.evaluate(Object.assign({}, frozen, { x: 0 })); // check it runs
+            compiled.push({ f: x => code.evaluate(Object.assign({}, frozen, { x })), color: COLORS[i % COLORS.length] });
+            if (m && src.trim().match(/^[a-zA-Z]\s*\(/)) {      // f(x) = ... also defines f
+              const name = src.trim()[0];
+              scope[name] = x => code.evaluate(Object.assign({}, frozen, { x }));
+            }
+            out.textContent = "graphed";
+          } else {
+            out.textContent = "= " + fmt(math.evaluate(src, scope));
+          }
+        } catch (e) {
+          out.textContent = "?"; out.classList.add("err"); out.title = e.message;
+        }
+      });
+      draw();
+    }
+
+    function fmt(v) {
+      if (typeof v === "number") return Number.isInteger(v) ? String(v) : String(+v.toPrecision(10));
+      try { return math.format(v, { precision: 10 }); } catch (e) { return String(v); }
+    }
+
+    function draw() {
+      const w = canvas.clientWidth, h = canvas.clientHeight, dpr = window.devicePixelRatio || 1;
+      if (!w || !h) return;
+      canvas.width = w * dpr; canvas.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      const sx = x => w / 2 + (x - view.cx) * view.scale;
+      const sy = y => h / 2 - (y - view.cy) * view.scale;
+      const step = niceStep(60 / view.scale);
+      const x0 = view.cx - w / 2 / view.scale, x1 = view.cx + w / 2 / view.scale;
+      const y0 = view.cy - h / 2 / view.scale, y1 = view.cy + h / 2 / view.scale;
+      ctx.font = "11px Segoe UI, Arial, sans-serif";
+      ctx.lineWidth = 1;
+      for (let gx = Math.ceil(x0 / step) * step; gx <= x1; gx += step) {
+        ctx.strokeStyle = "#e3e6ee"; ctx.beginPath(); ctx.moveTo(sx(gx), 0); ctx.lineTo(sx(gx), h); ctx.stroke();
+        if (Math.abs(gx) > step / 2) { ctx.fillStyle = "#6b7385"; ctx.fillText(lab(gx), sx(gx) + 2, Math.min(h - 4, Math.max(12, sy(0) + 12))); }
+      }
+      for (let gy = Math.ceil(y0 / step) * step; gy <= y1; gy += step) {
+        ctx.strokeStyle = "#e3e6ee"; ctx.beginPath(); ctx.moveTo(0, sy(gy)); ctx.lineTo(w, sy(gy)); ctx.stroke();
+        if (Math.abs(gy) > step / 2) { ctx.fillStyle = "#6b7385"; ctx.fillText(lab(gy), Math.min(w - 30, Math.max(2, sx(0) + 3)), sy(gy) - 2); }
+      }
+      ctx.strokeStyle = "#1b2233"; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(0, sy(0)); ctx.lineTo(w, sy(0)); ctx.moveTo(sx(0), 0); ctx.lineTo(sx(0), h); ctx.stroke();
+      if (probe) {  // a tapped point on a graph, with its coordinates
+        ctx.fillStyle = probe.color; ctx.beginPath(); ctx.arc(sx(probe.x), sy(probe.y), 5, 0, 7); ctx.fill();
+        const text = `(${lab(round(probe.x))}, ${lab(round(probe.y))})`;
+        ctx.font = "600 13px Segoe UI, Arial, sans-serif";
+        const tw = ctx.measureText(text).width;
+        let tx = sx(probe.x) + 8, ty = sy(probe.y) - 10;
+        if (tx + tw + 8 > w) tx = sx(probe.x) - tw - 16;
+        if (ty < 18) ty = sy(probe.y) + 22;
+        ctx.fillStyle = "rgba(255,255,255,.92)"; ctx.fillRect(tx - 4, ty - 14, tw + 8, 19);
+        ctx.fillStyle = "#1b2233"; ctx.fillText(text, tx, ty);
+      }
+      for (const c of compiled) {
+        ctx.strokeStyle = c.color; ctx.lineWidth = 2.2; ctx.beginPath();
+        let pen = false, prevY = null;
+        for (let px = 0; px <= w; px += 1) {
+          const x = view.cx + (px - w / 2) / view.scale;
+          let y;
+          try { y = c.f(x); if (typeof y !== "number") y = Number(y); } catch (e) { y = NaN; }
+          const py = sy(y);
+          if (!isFinite(y) || (prevY !== null && Math.abs(py - prevY) > h * 2)) { pen = false; prevY = isFinite(y) ? py : null; continue; }
+          if (pen) ctx.lineTo(px, py); else { ctx.moveTo(px, py); pen = true; }
+          prevY = py;
+        }
+        ctx.stroke();
+      }
+    }
+    const lab = v => String(+v.toPrecision(6));
+    function niceStep(raw) {
+      const p = Math.pow(10, Math.floor(Math.log10(raw)));
+      const n = raw / p;
+      return (n < 1.5 ? 1 : n < 3.5 ? 2 : n < 7.5 ? 5 : 10) * p;
+    }
+
+    const round = v => Math.round(v * 1000) / 1000;
+
+    // Mouse, finger or pen: drag to pan, pinch (two fingers) or wheel to zoom, tap a graph to read a point.
+    const pts = new Map();
+    let gesture = null, probe = null;
+    canvas.addEventListener("pointerdown", e => {
+      canvas.setPointerCapture(e.pointerId);
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      gesture = { view: { ...view }, start: [...pts.values()].map(p => ({ ...p })), moved: false };
+    });
+    canvas.addEventListener("pointermove", e => {
+      if (!pts.has(e.pointerId) || !gesture) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const now = [...pts.values()], st = gesture.start, v0 = gesture.view;
+      if (now.length === 1 && st.length === 1) {
+        const dx = now[0].x - st[0].x, dy = now[0].y - st[0].y;
+        if (Math.abs(dx) + Math.abs(dy) > 6) gesture.moved = true;
+        if (!gesture.moved) return;
+        view.cx = v0.cx - dx / v0.scale; view.cy = v0.cy + dy / v0.scale;
+      } else if (now.length >= 2 && st.length >= 2) {
+        gesture.moved = true;
+        const d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) || 1;
+        view.scale = Math.min(2000, Math.max(0.5, v0.scale * d(now[0], now[1]) / d(st[0], st[1])));
+        const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+        const m0 = mid(st[0], st[1]), m1 = mid(now[0], now[1]);
+        view.cx = v0.cx - (m1.x - m0.x) / view.scale; view.cy = v0.cy + (m1.y - m0.y) / view.scale;
+      }
+      draw();
+    });
+    const lift = e => {
+      if (!pts.has(e.pointerId)) return;
+      const tap = gesture && !gesture.moved && pts.size === 1;
+      pts.delete(e.pointerId);
+      if (tap && e.type === "pointerup") tapAt(e);
+      // the remaining finger, if any, keeps panning from where it is
+      gesture = pts.size ? { view: { ...view }, start: [...pts.values()].map(p => ({ ...p })), moved: true } : null;
+    };
+    canvas.addEventListener("pointerup", lift);
+    canvas.addEventListener("pointercancel", lift);
+    function tapAt(e) {
+      const r = canvas.getBoundingClientRect();
+      const x = view.cx + (e.clientX - r.left - r.width / 2) / view.scale;
+      const yTap = view.cy - (e.clientY - r.top - r.height / 2) / view.scale;
+      let best = null;
+      for (const c of compiled) {
+        let y; try { y = Number(c.f(x)); } catch (err) { continue; }
+        if (!isFinite(y)) continue;
+        const dist = Math.abs(y - yTap) * view.scale;
+        if (dist < 40 && (!best || dist < best.dist)) best = { x, y, color: c.color, dist };
+      }
+      probe = best; draw();
+    }
+    canvas.addEventListener("wheel", e => { e.preventDefault(); zoom(e.deltaY < 0 ? 1.2 : 1 / 1.2); }, { passive: false });
+    function zoom(f) { view.scale = Math.min(2000, Math.max(0.5, view.scale * f)); draw(); }
+
+    // math keys type into the last expression row used, without closing the pop-up keyboard
+    let active = null;
+    root.querySelectorAll(".gc-key").forEach(b => {
+      b.addEventListener("pointerdown", e => e.preventDefault());  // keep focus in the expression row
+      b.addEventListener("click", () => {
+        const inp = active && active.isConnected ? active : rowsEl.lastChild.querySelector("input");
+        const ins = KEYS[Number(b.dataset.k)][1];
+        const s = inp.selectionStart ?? inp.value.length, en = inp.selectionEnd ?? s;
+        if (ins === "BACK") {
+          const from = s === en ? Math.max(0, s - 1) : s;
+          inp.value = inp.value.slice(0, from) + inp.value.slice(en);
+          inp.setSelectionRange(from, from);
+        } else {
+          inp.value = inp.value.slice(0, s) + ins + inp.value.slice(en);
+          inp.setSelectionRange(s + ins.length, s + ins.length);
+        }
+        active = inp;
+        update();
+      });
+    });
+    root.querySelector('[data-act="add"]').onclick = () => { addRow(); rowsEl.lastChild.querySelector("input").focus(); };
+    root.querySelector('[data-act="in"]').onclick = () => zoom(1.5);
+    root.querySelector('[data-act="out"]').onclick = () => zoom(1 / 1.5);
+    root.querySelector('[data-act="home"]').onclick = () => { view = { cx: 0, cy: 0, scale: 30 }; draw(); };
+    new ResizeObserver(draw).observe(canvas);
+    addRow();
+  }
+  window.SATV_CALC = { mount };
+})();
+</script>
+<script>/* SAT Vault test runner.
+   Plain browser JavaScript, no build step: open app/index.html directly.
+   Progress is saved in this browser's localStorage. */
+(function () {
+  "use strict";
+  const CFG = window.SATV_CONFIG;
+  const G = window.SATV_GRADING;
+  const MANIFEST = window.SATV_MANIFEST || [];
+  // Hosted copies (claude.ai artifact "web", GitHub Pages "class") carry original lesson sets only.
+  const HOSTED = CFG.edition === "web" || CFG.edition === "class";
+  // A teacher's link can name one set to assign: ...?set=bank-A2U2L1 or ?set=mix:A2U2L1,A2U2L2|d=4|n=20|s=abc
+  const ASSIGNED = new URLSearchParams(location.search).get("set") || "";
+  const app = document.getElementById("app");
+  const modalRoot = document.getElementById("modal-root");
+
+  // ------------------------------------------------------------ helpers
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
+  const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const fmtTime = s => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+  const SECTION_NAME = { rw: "Reading and Writing", math: "Math" };
+  const ICON = {
+    calc: '<svg viewBox="0 0 24 24"><rect x="5" y="2.5" width="14" height="19" rx="2"/><rect x="8" y="5.5" width="8" height="4"/><path d="M8.5 13h1M12 13h1M15.5 13h0M8.5 16.5h1M12 16.5h1M15.5 16.5h0"/></svg>',
+    ref: '<svg viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4M8 11h8M8 14.5h8M8 18h5"/></svg>',
+    hl: '<svg viewBox="0 0 24 24"><path d="M4 20h7M14.5 4.5l5 5L10 19l-5 1 1-5z"/></svg>',
+    flag: '<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg>',
+    // a ball of twine with a loose thread (anchor clues: follow the thread)
+    twine: '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="M4.2 7.2c3.6-.9 8.6.2 12.4 3.4M3.3 11.6c4.1-.2 8.9 1.7 11.4 5.6M7.6 3.7c2 3 3.3 8 2.3 13.7M13.4 3.4c-1.2 3-1 6.7 1.8 10.2"/><path d="M15.8 15.8c1.6 1.6 2.4 3.6 5.2 4.6"/></svg>',
+    bulb: '<svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>',
+  };
+
+  // ------------------------------------------------------------ storage
+  const KEY = "satvault.v1";
+  let store;
+  try { store = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { store = {}; }
+  store.student = store.student || "";
+  store.attempts = store.attempts || [];
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* storage unavailable */ } };
+
+  // ------------------------------------------------------------ lesson practice sets (original banks)
+  // Each bank becomes a one-module "test" of Math questions written as HTML with \( \) math.
+  // Banks arrive either as a plain list (older builds) or as { banks, clueSets }.
+  const BANKS = [];
+  const CLUESETS = {};  // unit key -> { unit, clues: [{ id, n, title, steps, watch, see }] }
+  const practiceMinutes = n => Math.round(n * (CFG.minutesPerPracticeQuestion || 1.6));
+  function addBanks(data, clueSets) {
+    const list = Array.isArray(data) ? data : (data && data.banks) || [];
+    Object.assign(CLUESETS, clueSets || (!Array.isArray(data) && data && data.clueSets) || {});
+    for (const b of list) {
+      const code = b.bank.code, short = b.bank.lesson.split(":")[0];
+      const qs = b.questions.map(q => ({
+        ...q, section: "math", module: 1, html: true, source: `SAT Vault ${code}`,
+        bankCode: code, lessonLabel: short, unit: b.bank.unit || null,
+        choices: q.choices && q.choices.map(c => ({ label: c.label, text: c.html })) }));
+      BANKS.push({ id: "bank-" + code, code, kind: "bank", title: b.bank.title, course: b.bank.course, unit: b.bank.unit || null,
+        lesson: b.bank.lesson, lessonShort: short, intro: b.bank.intro, credit: b.bank.source, questions: qs,
+        minutes: practiceMinutes(qs.length) });
+    }
+  }
+  // Math is typeset once per bank into static SVG (MathJax), so re-rendering a question never flickers.
+  const mathReady = new Promise(res => {
+    if (window.MathJax && window.MathJax.tex2svg) return res();
+    window.addEventListener("satv-math-ready", () => res(), { once: true });
+    setTimeout(res, 12000);  // offline: fall back to the raw notation
+  });
+  const decode = s => { const t = document.createElement("textarea"); t.innerHTML = s; return t.value; };
+  function mathify(html) {
+    if (!html || !(window.MathJax && window.MathJax.tex2svg)) return html;
+    return html.replace(/\\\(([\s\S]*?)\\\)/g, (m, tex) => {
+      try { return window.MathJax.tex2svg(decode(tex), { display: false }).outerHTML; } catch (e) { return m; }
+    });
+  }
+  function prepBank(t) {
+    if (t.prepped) return t;
+    for (const q of t.questions) {
+      q.stemHtml = mathify(q.stemHtml);
+      q.explanationHtml = mathify(q.explanationHtml);
+      q.whyWrong = Object.fromEntries(Object.entries(q.whyWrong || {}).map(([k, v]) => [k, mathify(v)]));
+      q.desmos = (q.desmos || []).map(mathify);
+      if (q.hintHtml) q.hintHtml = mathify(q.hintHtml);
+      (q.choices || []).forEach(c => { c.text = mathify(c.text); });
+    }
+    t.prepped = !!(window.MathJax && window.MathJax.tex2svg);
+    return t;
+  }
+
+  // ------------------------------------------------------------ anchor clues
+  function clueSet(key) {
+    const set = CLUESETS[key];
+    if (!set) return null;
+    if (!set.prepped && window.MathJax && window.MathJax.tex2svg) {
+      set.clues.forEach(c => { c.steps = c.steps.map(mathify); c.watch = mathify(c.watch || ""); });
+      set.prepped = true;
+    }
+    set.byId = set.byId || Object.fromEntries(set.clues.map(c => [c.id, c]));
+    return set;
+  }
+  // One clue as a card. Its "see" links name the clues it leans on (data-see), so the cards link up.
+  function clueCard(set, id, linked, anchor) {
+    const c = set.byId[id];
+    if (!c) return "";
+    const see = (c.see || []).filter(s => set.byId[s]);
+    const band = strandBand(set, c);
+    return `<div class="clue-card ${linked ? "linked" : ""} ${band ? "banded" : ""}" ${anchor ? `id="clue-${esc(c.id)}"` : ""} data-clue="${esc(c.id)}"
+      ${band ? `style="--band:${band}"` : ""}>
+      <div class="clue-h"><span class="clue-n">${c.n}</span><b>${esc(c.title)}</b>${linked ? `<span class="tag">linked clue</span>` : ""}</div>
+      <ol>${c.steps.map(s => `<li>${s}</li>`).join("")}</ol>
+      ${c.watch ? `<p class="watch"><b>Watch out:</b> ${c.watch}</p>` : ""}
+      ${see.length ? `<div class="see">Follow the thread: ${see.map(s =>
+        `<button class="see-link" data-see="${esc(s)}">${set.byId[s].n}. ${esc(set.byId[s].title)}</button>`).join("")}</div>` : ""}
+    </div>`;
+  }
+  // A clue's strands as a striped band of their colors (used on its card and its chip).
+  function strandBand(set, c) {
+    if (!set.strands || !c.strands) return "";
+    const cols = c.strands.map(s => (set.strands.find(t => t.id === s) || {}).color).filter(Boolean);
+    const w = 100 / cols.length;
+    return `linear-gradient(90deg,${cols.map((col, i) => `${col} ${(i * w).toFixed(2)}% ${((i + 1) * w).toFixed(2)}%`).join(",")})`;
+  }
+  // Outside the runner (review, results), a thread link opens the linked card right below its source.
+  function wireSeeLinks(root, set) {
+    $$(".see-link", root).forEach(b => b.onclick = () => {
+      const card = b.closest(".clue-card"), id = b.dataset.see;
+      const open = $(`.clue-card[data-clue="${id}"]`, root);
+      if (open) { open.scrollIntoView({ block: "nearest", behavior: "smooth" }); return; }
+      card.insertAdjacentHTML("afterend", clueCard(set, id, true));
+      wireSeeLinks(card.nextElementSibling, set);
+    });
+  }
+
+  // ------------------------------------------------------------ mixed sets
+  // A mix of lessons has a stable id ("mix:A2U2L1,A2U2L4", in bank order), so it can be rebuilt
+  // from the id alone when a student resumes it or reviews it later.
+  // Practice settings (difficulty and length) also live in the id: "mix:A2U2L1,A2U2L4|d=4|n=20|s=k3x9",
+  // with s the random seed, so the same questions come back on resume and review.
+  const MIX = "mix:";
+  const MIXES = {};
+  const LEVELS = ["Easiest", "Easier", "Mixed", "Harder", "Hardest"];
+  // Order of preference by level: lower rank is picked first (ties are shuffled).
+  const RANK = [
+    { Easy: 0, Medium: 1, Hard: 2 }, { Easy: 0, Medium: 0, Hard: 1 }, { Easy: 0, Medium: 0, Hard: 0 },
+    { Easy: 1, Medium: 0, Hard: 0 }, { Easy: 2, Medium: 1, Hard: 0 }];
+  const COUNTS = [5, 10, 15, 20, 25, 30, 40, 50, 60, 0];   // 0 = every question
+  const practice = () => {
+    const p = store.practice || {};
+    return { level: Math.min(5, Math.max(1, Number(p.level) || 3)), count: COUNTS.includes(Number(p.count)) ? Number(p.count) : 0 };
+  };
+  const isDefault = p => p.level === 3 && !p.count;
+  // How many questions a set gets: the chosen count (at most the pool), or with "All", every
+  // question in the level's first-choice band (all Hard for Hardest, Easy and Medium for Easier).
+  const setSize = (parts, p) => {
+    const qs = parts.flatMap(b => b.questions);
+    return p.count ? Math.min(p.count, qs.length) : qs.filter(q => (RANK[p.level - 1][q.difficulty] ?? 1) === 0).length;
+  };
+  const mixId = (codes, p) => MIX + BANKS.map(b => b.code).filter(c => codes.includes(c)).join(",")
+    + (p && !isDefault(p) ? `|d=${p.level}|n=${p.count}|s=${Date.now().toString(36)}` : "");
+  function seeded(str) {   // small deterministic PRNG (mulberry32) from a string
+    let h = 1779033703;
+    for (const ch of str) h = Math.imul(h ^ ch.charCodeAt(0), 3432918353), h = h << 13 | h >>> 19;
+    return () => {
+      h = h + 0x6D2B79F5 | 0;
+      let t = Math.imul(h ^ h >>> 15, 1 | h);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  // Pick n questions across lessons: lessons take turns (so every lesson is represented), and each
+  // lesson gives its questions in order of the level's difficulty preference.
+  function pickQuestions(parts, level, n, seed) {
+    const rnd = seeded(seed), rank = RANK[level - 1];
+    const queues = parts.map(p => p.questions.map(q => ({ q, k: (rank[q.difficulty] ?? 1) + rnd() }))
+      .sort((a, b) => a.k - b.k).map(x => x.q));
+    const chosen = new Set();
+    let i = Math.floor(rnd() * parts.length);
+    while (chosen.size < n && queues.some(qu => qu.length)) {
+      const qu = queues[i % parts.length];
+      if (qu.length) chosen.add(qu.shift());
+      i++;
+    }
+    return parts.flatMap(p => p.questions.filter(q => chosen.has(q)));   // lesson order, then bank order
+  }
+  function buildMix(id) {
+    const [list, ...opts] = id.slice(MIX.length).split("|");
+    const o = Object.fromEntries(opts.map(s => s.split("=")));
+    const level = Math.min(5, Math.max(1, Number(o.d) || 3)), count = Number(o.n) || 0;
+    const codes = list.split(",").filter(Boolean);
+    const parts = codes.map(c => BANKS.find(b => b.code === c));
+    if (!parts.length || parts.some(p => !p)) return null;
+    parts.forEach(prepBank);
+    const picked = opts.length ? pickQuestions(parts, level, setSize(parts, { level, count }), o.s || "") : parts.flatMap(p => p.questions);
+    let n = 0;
+    const questions = picked.map(q => ({ ...q, number: ++n, origNumber: q.number }));
+    const courses = [...new Set(parts.map(p => p.course))];
+    const whole = courses.length === 1 && BANKS.filter(b => b.course === courses[0]).length === parts.length && parts.length > 1;
+    const nums = parts.map(p => p.lessonShort.replace(/^Lesson\s*/i, ""));
+    const tally = ["Easy", "Medium", "Hard"].map(d => [d, questions.filter(q => q.difficulty === d).length]).filter(x => x[1]);
+    const name = parts.length === 1 ? parts[0].title
+      : whole ? `Whole Unit: ${courses[0].replace(/\s*·\s*/g, " ")}` : `Mixed Practice: Lessons ${nums.join(", ")}`;
+    return {
+      id, kind: "bank", mixed: parts.length > 1, codes, prepped: true, unit: parts[0].unit, questions,
+      title: opts.length ? `${name} (${LEVELS[level - 1]}, ${questions.length} questions)` : name,
+      course: courses.join(", "),
+      lesson: `${parts.length === 1 ? parts[0].lesson : `${parts.length} lessons`}, ${questions.length} questions`
+        + (opts.length ? ` (${tally.map(([d, k]) => `${k} ${d.toLowerCase()}`).join(", ")})` : ""),
+      credit: [...new Set(parts.map(p => p.credit))].join("; "), minutes: practiceMinutes(questions.length),
+    };
+  }
+
+  // ------------------------------------------------------------ tests
+  function loadTest(id) {
+    if (id.startsWith(MIX)) return mathReady.then(() => {
+      const t = MIXES[id] || (MIXES[id] = buildMix(id));
+      if (!t) throw new Error("Some lessons in this mixed set aren't available here.");
+      return t;
+    });
+    const bank = BANKS.find(t => t.id === id);
+    if (bank) return mathReady.then(() => prepBank(bank));
+    const meta = MANIFEST.find(t => t.id === id);
+    if (!meta) return Promise.reject(new Error(`Test ${id} isn't installed on this computer.`));
+    window.SATV_TESTS = window.SATV_TESTS || {};
+    const ready = () => { const t = window.SATV_TESTS[id]; t.dir = meta.dir; return t; };
+    if (window.SATV_TESTS[id]) return Promise.resolve(ready());
+    if (meta.json) {  // hosted copies load the JSON beside the page
+      return fetch(meta.dir + "test.json")
+        .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+        .then(t => { window.SATV_TESTS[id] = t; return ready(); })
+        .catch(() => { throw new Error(`Couldn't load ${meta.title}.`); });
+    }
+    return new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = meta.dir + "test.js";
+      s.onload = () => resolve(ready());
+      s.onerror = () => reject(new Error(`Couldn't load ${meta.title}.`));
+      document.head.appendChild(s);
+    });
+  }
+  const moduleQuestions = (test, section, module) =>
+    test.questions.filter(q => q.section === section && q.module === module).sort((a, b) => a.number - b.number);
+  // Crops are rendered at 2x print resolution; show them at about 1.2x print size so their
+  // text matches the app's 17-18px type, and never wider than the column.
+  const IMG_ZOOM = 0.8;
+  const img = (test, name, alt = "") =>
+    `<img class="pdf" src="${esc(test.dir + "img/" + name)}" alt="${esc(alt)}" onload="this.style.width=(this.naturalWidth*${IMG_ZOOM})+'px'">`;
+
+  // ------------------------------------------------------------ routing
+  let timer = null, cleanup = [];
+  function stopRunner() {
+    if (timer) clearInterval(timer);
+    timer = null;
+    cleanup.forEach(f => f());
+    cleanup = [];
+    modalRoot.innerHTML = "";
+  }
+
+  // ============================================================ HOME
+  function home() {
+    stopRunner();
+    document.title = "SAT Vault";
+    const attempts = [...store.attempts].sort((a, b) => b.startedAt - a.startedAt);
+    app.innerHTML = `
+    <div class="home">
+      <div class="brand"><div class="brand-mark">SV</div>
+        <h1>SAT Vault<small>Simulated Assessment Trials Vault</small></h1></div>
+      <h2>Student</h2>
+      <div class="card row">
+        <label class="field">Your name<input id="student" value="${esc(store.student)}" placeholder="First and last name"></label>
+        <label class="field">Testing time
+          <select id="mult">
+            <option value="1">Standard time</option>
+            <option value="1.5">Time and a half (+50%)</option>
+            <option value="2">Double time (+100%)</option>
+          </select></label>
+      </div>
+      ${assignedCard()}
+      ${BANKS.length ? lessonSection() : ""}
+      ${MANIFEST.length || !HOSTED ? `<h2>Practice tests</h2>` : ""}
+      ${MANIFEST.length ? `<div class="tests">${MANIFEST.map(t => `
+        <div class="card test-card">
+          <h3>${esc(t.title)}</h3>
+          <p>${t.questions} questions &middot; about 2 hours 55 minutes</p>
+          <button class="btn primary" data-full="${esc(t.id)}">Take full test</button>
+          <div class="mods">
+            <button class="btn small" data-mod="${esc(t.id)}|rw|1">R&amp;W 1</button>
+            <button class="btn small" data-mod="${esc(t.id)}|rw|2">R&amp;W 2</button>
+            <button class="btn small" data-mod="${esc(t.id)}|math|1">Math 1</button>
+            <button class="btn small" data-mod="${esc(t.id)}|math|2">Math 2</button>
+          </div>
+        </div>`).join("")}</div>`
+        : HOSTED ? "" : `<p class="empty">No tests are installed yet. Run <code>tools/extract_official.py</code> to build them.</p>`}
+      <h2>Your results</h2>
+      ${attempts.length ? `
+      <div class="card" style="padding:6px 10px">
+      <table class="history"><thead><tr><th>Date</th><th>Student</th><th>Test</th><th>Score</th><th></th></tr></thead><tbody>
+      ${attempts.map(a => `<tr>
+        <td>${new Date(a.startedAt).toLocaleString()}</td>
+        <td>${esc(a.student || "")}</td>
+        <td>${esc(a.title)}${a.kind !== "bank" && a.plan.length < 3 ? ` &middot; ${esc(planLabel(a.plan.find(p => p.kind === "module")))}` : ""}</td>
+        <td>${a.finishedAt ? esc(scoreLine(a)) : "<em>In progress</em>"}${canTurnIn(a)
+          ? (a.sentAt ? ` <span class="tag">Turned in</span>` : ` <span class="tag warn">Not turned in</span>`) : ""}</td>
+        <td style="text-align:right;white-space:nowrap">
+          ${a.finishedAt ? `<button class="btn small" data-results="${a.id}">Review</button>`
+            : `<button class="btn small primary" data-resume="${a.id}">Resume</button>`}
+          <button class="btn small" data-del="${a.id}" title="Delete">&times;</button></td></tr>`).join("")}
+      </tbody></table></div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn small" id="csv-scores">Download scores (CSV)</button>
+        <button class="btn small" id="csv-detail">Download answers by question (CSV)</button>
+      </div>` : `<p class="empty">Finished tests will appear here.</p>`}
+      ${HOSTED ? `<p class="note">Your answers and results are saved only in this browser.
+      SAT Vault is a practice tool. It is not affiliated with or endorsed by College Board. SAT is a registered trademark of College Board.
+      The lesson practice sets are original questions based on Illustrative Mathematics Algebra 2, licensed under CC BY-NC 4.0;
+      free to use for noncommercial classroom practice.</p>`
+      : `<p class="note">SAT Vault is a practice tool. It is not affiliated with or endorsed by College Board.
+      SAT is a registered trademark of College Board. Official practice questions are College Board's
+      copyrighted material and are used here for private classroom practice only. Score estimates are unofficial.</p>`}
+    </div>`;
+    $("#mult").value = String(store.mult || 1);
+    $("#student").addEventListener("input", e => { store.student = e.target.value; save(); });
+    $("#mult").addEventListener("change", e => { store.mult = Number(e.target.value); save(); });
+    $$("[data-full]").forEach(b => b.onclick = () => start(b.dataset.full, null));
+    const ab = $("#assigned-btn");
+    if (ab) ab.onclick = () => start(ASSIGNED, null);
+    wireLessonPicker();
+    $$("[data-mod]").forEach(b => b.onclick = () => { const [id, s, m] = b.dataset.mod.split("|"); start(id, { section: s, module: Number(m) }); });
+    $$("[data-resume]").forEach(b => b.onclick = () => resume(b.dataset.resume));
+    $$("[data-results]").forEach(b => b.onclick = () => results(b.dataset.results));
+    $$("[data-del]").forEach(b => b.onclick = () => modal(
+      `<h2>Delete this result?</h2><p>This can't be undone.</p>`,
+      [{ label: "Cancel" }, { label: "Delete", primary: true, action: () => {
+        store.attempts = store.attempts.filter(a => a.id !== b.dataset.del); save(); home(); } }]));
+    const sc = $("#csv-scores"), dt = $("#csv-detail");
+    if (CFG.noDownloads) { sc?.parentElement.remove(); }
+    else {
+      if (sc) sc.onclick = () => exportScores();
+      if (dt) dt.onclick = () => exportDetail();
+    }
+  }
+  // The set a teacher's link assigns (?set=...), shown above the full list.
+  function assignedCard() {
+    if (!ASSIGNED) return "";
+    const bank = BANKS.find(b => b.id === ASSIGNED);
+    const mixed = ASSIGNED.startsWith(MIX);
+    if (!bank && !mixed) return `<h2>Assigned by your teacher</h2><p class="empty">The assigned set (${esc(ASSIGNED)}) isn't available. Ask your teacher for a new link.</p>`;
+    const title = bank ? `${bank.lessonShort}: ${bank.title}` : "Mixed practice set";
+    const info = bank ? `${bank.questions.length} questions &middot; ${bank.minutes} minutes` : "Several lessons in one timed set";
+    return `<h2>Assigned by your teacher</h2><div class="card row" style="justify-content:space-between">
+      <div><b>${esc(title)}</b><br><span class="note">${info}</span></div>
+      <button class="btn gold" id="assigned-btn">Start</button></div>`;
+  }
+  // Lesson sets grouped by course: one click starts a single lesson; checkboxes build one timed mixed set.
+  const picked = new Set(store.mixPick || []);
+  function lessonGroups() {
+    const groups = [];
+    for (const b of BANKS) {
+      let g = groups.find(x => x.course === b.course);
+      if (!g) groups.push(g = { course: b.course, unit: b.unit, banks: [] });
+      g.banks.push(b);
+    }
+    return groups;
+  }
+  function lessonSection() {
+    const p = practice();
+    return `<h2>Lesson practice sets</h2>
+      <div class="card settings">
+        <div class="set-row">
+          <label for="set-level">Difficulty</label>
+          <input type="range" id="set-level" min="1" max="5" step="1" value="${p.level}">
+          <output id="level-out"></output>
+        </div>
+        <div class="set-ticks" aria-hidden="true">${LEVELS.map(l => `<span>${l}</span>`).join("")}</div>
+        <div class="set-row">
+          <label for="set-count">Questions</label>
+          <input type="range" id="set-count" min="0" max="${COUNTS.length - 1}" step="1" value="${COUNTS.indexOf(p.count)}">
+          <output id="count-out"></output>
+        </div>
+        <p class="set-note" id="set-note"></p>
+      </div>` + lessonGroups().map((g, gi) => `
+      <div class="unit-head"><h3>${esc(g.course)}</h3>
+        ${g.unit && CLUESETS[g.unit] ? `<button class="btn small anchor-btn" data-anchor="${esc(g.unit)}">${ICON.twine}Anchor chart</button>` : ""}</div>
+      <div class="card mixbar" data-group="${gi}">
+        <label class="pick-all"><input type="checkbox" data-all="${gi}"> Whole unit</label>
+        <span class="mix-info"></span>
+        <button class="btn primary small mix-go">Start mixed set</button>
+      </div>
+      <div class="tests">${g.banks.map(t => `
+        <div class="card test-card">
+          <label class="pick"><input type="checkbox" data-pick="${esc(t.code)}" ${picked.has(t.code) ? "checked" : ""}>
+            <span class="kicker">${esc(t.lessonShort)}</span></label>
+          <h3>${esc(t.title)}</h3>
+          <p class="set-meta" data-meta="${esc(t.code)}"></p>
+          <button class="btn primary" data-full="${esc(t.id)}">Start practice set</button>
+        </div>`).join("")}</div>`).join("");
+  }
+  function wireLessonPicker() {
+    const groups = lessonGroups();
+    const paint = () => {
+      groups.forEach((g, gi) => {
+        const bar = $(`.mixbar[data-group="${gi}"]`);
+        if (!bar) return;
+        const chosen = g.banks.filter(b => picked.has(b.code));
+        const n = chosen.length ? setSize(chosen, practice()) : 0;
+        const all = $("[data-all]", bar);
+        all.checked = chosen.length === g.banks.length;
+        all.indeterminate = chosen.length > 0 && chosen.length < g.banks.length;
+        $(".mix-info", bar).textContent = chosen.length
+          ? `${chosen.length} lesson${chosen.length > 1 ? "s" : ""} chosen · ${n} questions · ${practiceMinutes(n)} minutes`
+          : "Check two or more lessons below to mix them into one timed set.";
+        const go = $(".mix-go", bar);
+        go.disabled = chosen.length < 2;
+        go.onclick = () => start(mixId(chosen.map(b => b.code), practice()), null);
+      });
+      const p = practice();
+      $("#level-out").textContent = LEVELS[p.level - 1];
+      $("#count-out").textContent = p.count ? `${p.count}` : "All";
+      $("#set-note").textContent = (p.count ? `Up to ${p.count} questions per set, ` : "Every question at this difficulty, ")
+        + (p.level === 3 ? "easy, medium and hard mixed." : p.level < 3
+          ? `easier ones first${p.count ? " (harder ones fill in when a lesson runs out)" : ""}.`
+          : `harder ones first${p.count ? " (easier ones fill in when a lesson runs out)" : ""}.`)
+        + " Mixed sets share the questions among their lessons.";
+      $$("[data-meta]").forEach(el => {
+        const b = BANKS.find(x => x.code === el.dataset.meta), k = setSize([b], p);
+        el.textContent = `${k} question${k === 1 ? "" : "s"} · ${practiceMinutes(k)} minutes · calculator allowed`;
+      });
+      $$("[data-pick]").forEach(cb => cb.closest(".test-card").classList.toggle("picked", cb.checked));
+      store.mixPick = [...picked]; save();
+    };
+    $$("[data-pick]").forEach(cb => cb.onchange = () => { cb.checked ? picked.add(cb.dataset.pick) : picked.delete(cb.dataset.pick); paint(); });
+    $$("[data-all]").forEach(cb => cb.onchange = () => {
+      groups[Number(cb.dataset.all)].banks.forEach(b => cb.checked ? picked.add(b.code) : picked.delete(b.code));
+      $$("[data-pick]").forEach(x => { x.checked = picked.has(x.dataset.pick); });
+      paint();
+    });
+    $$("[data-anchor]").forEach(b => b.onclick = () => anchorChart(b.dataset.anchor));
+    const lv = $("#set-level"), ct = $("#set-count");
+    if (lv) {
+      const upd = () => { store.practice = { level: Number(lv.value), count: COUNTS[Number(ct.value)] }; paint(); };
+      lv.oninput = upd; ct.oninput = upd;
+    }
+    // A single lesson's Start button follows the settings too (the plain lesson when they're at their defaults).
+    $$(".tests [data-full^='bank-']").forEach(b => b.onclick = () => {
+      const p = practice(), code = b.dataset.full.slice(5);
+      start(isDefault(p) ? b.dataset.full : mixId([code], p), null);
+    });
+    paint();
+  }
+
+  // ============================================================ ANCHOR CHART
+  function anchorChart(key) {
+    stopRunner();
+    app.innerHTML = `<div class="home"><p class="empty">Loading the anchor chart&hellip;</p></div>`;
+    mathReady.then(() => {
+      const set = clueSet(key);
+      if (!set) { home(); return; }
+      document.title = "Anchor Chart | SAT Vault";
+      app.innerHTML = `<div class="home anchor-page">
+        <div class="row" style="justify-content:space-between;align-items:flex-start;flex-wrap:nowrap">
+          <div><div class="kicker">${esc(set.unit.course)}</div><h1>${ICON.twine}${esc(set.unit.title)}</h1>
+            <p class="intro">${esc(set.unit.intro)}</p></div>
+          <button class="btn" id="home-btn">Back to home</button></div>
+        ${set.chart ? anchorMap(set) : ""}
+        ${set.chart ? `<h2 class="all-clues">Every clue, step by step</h2>` : ""}
+        <div class="clue-grid">${set.clues.map(c => clueCard(set, c.id, false, true)).join("")}</div>
+        <p class="note">While you work on a practice set, the ball-of-twine button on each question opens the clues it uses,
+          and the light-bulb button opens a hint.</p>
+      </div>`;
+      window.scrollTo(0, 0);
+      $("#home-btn").onclick = home;
+      if (set.chart) wireAnchorMap(set);
+      $$(".clue-grid .see-link").forEach(b => b.onclick = () => {
+        const el = $("#clue-" + b.dataset.see);
+        if (!el) return;
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash");
+      });
+    });
+  }
+
+  // The chart as a map: each strand (big idea) is a circle, each clue a chip placed where its
+  // circles overlap (positions come from tools/anchor_layout.py), and twine threads join clues
+  // that point to each other. Tapping a chip lights its threads and opens its card.
+  function anchorMap(set) {
+    const ch = set.chart, W = ch.w, H = ch.h;
+    const color = Object.fromEntries(set.strands.map(s => [s.id, s.color]));
+    const title = Object.fromEntries(set.strands.map(s => [s.id, s.title]));
+    const threads = ch.threads.map(t => `<path class="thread" data-a="${esc(t.a)}" data-b="${esc(t.b)}" d="${t.d}"/>`).join("");
+    const pct = (v, of) => (v / of * 100).toFixed(3) + "%";
+    const chips = set.clues.filter(c => ch.chips[c.id]).map(c => {
+      const p = ch.chips[c.id];
+      return `<button class="amap-chip" data-clue="${esc(c.id)}" title="${esc(c.title)}" aria-label="Clue ${c.n}: ${esc(c.title)}"
+        style="left:${pct(p.x - ch.chipW / 2, W)};top:${pct(p.y - ch.chipH / 2, H)};width:${pct(ch.chipW, W)};height:${pct(ch.chipH, H)};--band:${strandBand(set, c)}">
+        <span class="clue-n">${c.n}</span><span class="amap-t">${esc(c.short || c.title)}</span></button>`;
+    }).join("");
+    return `<div class="amap-wrap">
+      <div class="amap" style="aspect-ratio:${W}/${H}">
+        <svg viewBox="0 0 ${W} ${H}" aria-hidden="true">
+          ${ch.circles.map(c => `<circle cx="${c.x}" cy="${c.y}" r="${ch.r}" fill="${color[c.strand]}" fill-opacity=".09"
+            stroke="${color[c.strand]}" stroke-opacity=".6" stroke-width="3"/>`).join("")}
+          <g class="threads">${threads}</g>
+          ${ch.labels.map(l => `<text class="amap-label" x="${l.x}" y="${l.y}" fill="${color[l.strand]}">${esc(title[l.strand])}</text>`).join("")}
+        </svg>
+        ${chips}
+      </div>
+      <div class="amap-pop hidden" role="dialog" aria-label="Anchor clue"></div>
+    </div>`;
+  }
+  function wireAnchorMap(set) {
+    const map = $(".amap"), pop = $(".amap-pop"), ch = set.chart;
+    let picked = null;
+    const light = id => {
+      const near = new Set();
+      $$(".thread", map).forEach(t => {
+        const on = !!id && (t.dataset.a === id || t.dataset.b === id);
+        t.classList.toggle("lit", on);
+        if (on) near.add(t.dataset.a === id ? t.dataset.b : t.dataset.a);
+      });
+      $$(".amap-chip", map).forEach(b => {
+        b.classList.toggle("on", b.dataset.clue === id);
+        b.classList.toggle("near", near.has(b.dataset.clue));
+      });
+      map.classList.toggle("focus", !!id);
+    };
+    const close = () => { picked = null; pop.classList.add("hidden"); light(null); };
+    const open = id => {
+      picked = id;
+      light(id);
+      const p = ch.chips[id];
+      pop.innerHTML = `<button class="scaf-close amap-close" aria-label="Close">Close</button>${clueCard(set, id, false, false)}`;
+      // Beside the map's other half on wide screens (CSS stacks it below the map on narrow ones).
+      pop.classList.toggle("right", p.x < ch.w / 2);
+      pop.style.top = Math.max(0, Math.min(p.y / ch.h * 100 - 18, 52)).toFixed(1) + "%";
+      pop.classList.remove("hidden");
+      $(".amap-close", pop).onclick = close;
+      $$(".see-link", pop).forEach(b => b.onclick = () => open(b.dataset.see));
+      if (getComputedStyle(pop).position !== "absolute") pop.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    };
+    $$(".amap-chip", map).forEach(b => {
+      b.onclick = () => (picked === b.dataset.clue ? close() : open(b.dataset.clue));
+      b.onmouseenter = () => { if (!picked) light(b.dataset.clue); };
+      b.onmouseleave = () => { if (!picked) light(null); };
+    });
+    document.addEventListener("keydown", function onKey(e) {
+      if (!document.body.contains(map)) { document.removeEventListener("keydown", onKey); return; }
+      if (e.key === "Escape" && picked) close();
+    });
+  }
+
+  const notice = (title, text) => modal(`<h2>${esc(title)}</h2><p>${esc(text)}</p>`, [{ label: "OK", primary: true }]);
+
+  const planLabel = p => `${SECTION_NAME[p.section]} Module ${p.module}`;
+  const modLabel = (a, p) => a.kind === "bank" ? a.title : planLabel(p);
+  const moduleMinutes = (test, p) => test.minutes || CFG.minutes[p.section];
+
+  function start(testId, onlyModule) {
+    if (!store.student.trim()) { notice("Add your name", "Type your name first, so your results are labeled."); return; }
+    loadTest(testId).then(test => {
+      const mult = store.mult || 1;
+      const plan = test.kind === "bank" ? [{ kind: "module", section: "math", module: 1 }]
+        : onlyModule ? [{ kind: "module", ...onlyModule }] : [
+        { kind: "module", section: "rw", module: 1 }, { kind: "module", section: "rw", module: 2 },
+        { kind: "break" },
+        { kind: "module", section: "math", module: 1 }, { kind: "module", section: "math", module: 2 }];
+      const a = {
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        testId, kind: test.kind || "test", title: test.title, student: store.student.trim(), mult, plan, phase: 0,
+        timeLeft: plan.map(p => Math.round((p.kind === "break" ? CFG.minutes.break : moduleMinutes(test, p) * mult) * 60)),
+        qIdx: plan.map(() => 0), onReview: plan.map(() => false), seenDirections: plan.map(() => false),
+        answers: {}, marked: {}, elim: {}, hl: {}, startedAt: Date.now(), finishedAt: null,
+      };
+      store.attempts.push(a); save();
+      runner(a, test);
+    }).catch(err => notice("Something went wrong", err.message));
+  }
+
+  function resume(id) {
+    const a = store.attempts.find(x => x.id === id);
+    loadTest(a.testId).then(test => runner(a, test)).catch(err => notice("Something went wrong", err.message));
+  }
+
+  // ============================================================ RUNNER
+  function runner(a, test) {
+    stopRunner();
+    const state = { calcOpen: false, refOpen: false, annotate: false, navOpen: false, timerHidden: false };
+    let calcPanel = null, refPanel = null, desmos = null;
+
+    const phase = () => a.plan[a.phase];
+    const qs = () => moduleQuestions(test, phase().section, phase().module);
+    const persist = () => save();
+
+    function frame() {
+      const p = phase();
+      document.title = p.kind === "break" ? "Break | SAT Vault" : `${modLabel(a, p)} | SAT Vault`;
+      if (p.kind === "break") return renderBreak();
+      const isMath = p.section === "math";
+      app.innerHTML = `
+      <div class="runner">
+        <div class="topbar">
+          <div><div class="title">${a.kind === "bank" ? `Practice Set: ${esc(a.title)}`
+            : `Section ${p.section === "rw" ? 1 : 2}, Module ${p.module}: ${SECTION_NAME[p.section]}`}</div>
+            <button class="dir-btn" id="dir-btn">Directions</button></div>
+          <div class="timer"><div class="clock" id="clock"></div><button id="hide-timer">Hide</button></div>
+          <div class="tools">
+            ${isMath ? `<button class="tool" id="tool-calc">${ICON.calc}Calculator</button>
+                        <button class="tool" id="tool-ref">${ICON.ref}Reference</button>`
+                     : `<button class="tool" id="tool-hl">${ICON.hl}Highlight</button>`}
+          </div>
+        </div>
+        <div class="stage" id="stage"></div>
+        <div class="bottombar">
+          <div class="who">${esc(a.student)}</div>
+          <div><button class="qnav-btn" id="qnav-btn"></button></div>
+          <div class="nav-right"><button class="btn" id="back-btn">Back</button><button class="btn primary" id="next-btn">Next</button></div>
+        </div>
+      </div>`;
+      $("#dir-btn").onclick = showDirections;
+      $("#hide-timer").onclick = () => { state.timerHidden = !state.timerHidden; paintClock(); };
+      $("#qnav-btn").onclick = toggleNav;
+      $("#back-btn").onclick = goBack;
+      $("#next-btn").onclick = goNext;
+      if (isMath) { $("#tool-calc").onclick = toggleCalc; $("#tool-ref").onclick = toggleRef; }
+      else $("#tool-hl").onclick = toggleAnnotate;
+      paintClock();
+      if (a.onReview[a.phase]) renderReviewPage(); else renderQuestion();
+      if (!a.seenDirections[a.phase]) showDirections();
+    }
+
+    // ---------- timer
+    function paintClock() {
+      const c = $("#clock"), btn = $("#hide-timer");
+      if (!c) return;
+      const left = a.timeLeft[a.phase];
+      const warn = left <= CFG.warnAtMinutes * 60;
+      c.textContent = state.timerHidden && !warn ? "" : fmtTime(left);
+      c.classList.toggle("warn", warn);
+      btn.textContent = state.timerHidden ? "Show" : "Hide";
+      if (warn && !a.warned?.[a.phase]) {
+        a.warned = a.warned || {}; a.warned[a.phase] = true; state.timerHidden = false;
+        toast(`${CFG.warnAtMinutes} minutes left in this module.`);
+      }
+    }
+    timer = setInterval(() => {
+      a.timeLeft[a.phase] -= 1;
+      if (a.timeLeft[a.phase] % 5 === 0) persist();
+      if (phase().kind === "break") { const b = $("#break-clock"); if (b) b.textContent = fmtTime(a.timeLeft[a.phase]); }
+      else paintClock();
+      if (a.timeLeft[a.phase] <= 0) {
+        if (phase().kind === "break") nextPhase();
+        else { toast("Time's up. Your answers for this module were saved."); nextPhase(); }
+      }
+    }, 1000);
+    const onUnload = () => persist();
+    window.addEventListener("beforeunload", onUnload);
+    cleanup.push(() => window.removeEventListener("beforeunload", onUnload));
+
+    // ---------- directions
+    function showDirections() {
+      const p = phase();
+      const body = p.section === "rw"
+        ? `<p>These questions cover a range of reading and writing skills. Each question has one or more passages,
+           which may include a table or graph. Read each passage and question carefully, then choose the best answer.</p>
+           <p>Every question is multiple choice with four answer choices and one best answer.</p>`
+        : `<p>These questions cover a range of math skills. You may use the calculator on every question.</p>
+           <p><b>Unless a question says otherwise:</b> all variables and expressions represent real numbers;
+           figures are drawn to scale; all figures lie in a plane; and the domain of a function <i>f</i> is the set of
+           all real numbers <i>x</i> for which <i>f</i>(<i>x</i>) is a real number.</p>
+           <p>For multiple-choice questions, choose the one best answer. For student-produced response questions,
+           type your answer in the box. Directions for entering answers appear beside those questions.</p>`;
+      modal(`<h2>Directions</h2>${body}
+        <p style="color:var(--ink-soft);font-size:14px">Time for this ${a.kind === "bank" ? "practice set" : "module"}: ${Math.round(moduleMinutes(test, p) * a.mult)} minutes.
+        Use <b>Back</b> and <b>Next</b> to move between questions, or open the question list at the bottom of the screen.</p>`,
+        [{ label: "Close", primary: true }], () => { a.seenDirections[a.phase] = true; persist(); });
+    }
+
+    // ---------- question
+    function renderQuestion() {
+      const list = qs();
+      const i = a.qIdx[a.phase];
+      const q = list[i];
+      const stage = $("#stage");
+      $("#qnav-btn").innerHTML = `Question ${i + 1} of ${list.length} <span class="caret">&#9662;</span>`;
+      $("#back-btn").disabled = i === 0;
+      $("#next-btn").textContent = "Next";
+      if (state.scafQ !== q.id) { state.scafQ = q.id; state.scaffold = null; state.extraClues = []; }
+      const used = (a.scaffolds || {})[q.id] || {};
+      const hasScaf = q.clues && q.clues.length && clueSet(q.unit);
+      const head = `<div class="qhead"><span class="qnum">${i + 1}</span>
+        <button class="mark-btn ${a.marked[q.id] ? "on" : ""}" id="mark-btn">${ICON.flag}Mark for Review</button>
+        <span class="spacer"></span>
+        ${hasScaf ? `<button class="scaf-btn ${used.clues ? "used" : ""} ${state.scaffold === "clues" ? "on" : ""}" id="clue-btn"
+            title="Anchor clues for this question" aria-label="Anchor clues">${ICON.twine}<span>Clues</span></button>
+          <button class="scaf-btn ${used.hint ? "used" : ""} ${state.scaffold === "hint" ? "on" : ""}" id="hint-btn"
+            title="Hint for this question" aria-label="Hint">${ICON.bulb}<span>Hint</span></button>` : ""}
+        ${q.type === "mcq" ? `<button class="elim-btn ${a.elimMode ? "on" : ""}" id="elim-btn" title="Cross out answer choices">ABC</button>` : ""}</div>
+        ${hasScaf ? scaffoldBox(q) : ""}`;
+      if (q.section === "rw") {
+        stage.innerHTML = `<div class="split" id="split">
+          <div class="pane"><div class="passage" id="passage">${passageHtml(q)}</div></div>
+          <div class="divider" id="divider"></div>
+          <div class="pane">${head}${rwStem(q)}${choicesHtml(q)}</div></div>`;
+        wirePassage(q);
+        wireDivider();
+      } else if (q.type === "spr") {
+        stage.innerHTML = `<div class="split" id="split">
+          <div class="pane spr-dirs">${SPR_DIRECTIONS}</div>
+          <div class="divider" id="divider"></div>
+          <div class="pane">${head}${mathStem(q)}
+            ${sprBox(q)}</div></div>`;
+        wireSpr(q);
+        wireDivider();
+      } else {
+        stage.innerHTML = `<div class="single"><div class="col">${head}
+          ${mathStem(q)}
+          ${choicesHtml(q)}</div></div>`;
+      }
+      $("#mark-btn").onclick = () => { a.marked[q.id] = !a.marked[q.id]; persist(); renderQuestion(); };
+      const eb = $("#elim-btn");
+      if (eb) eb.onclick = () => { a.elimMode = !a.elimMode; persist(); renderQuestion(); };
+      wireChoices(q);
+      wireScaffold(q);
+      if (state.navOpen) paintNav();
+    }
+
+    // ---------- scaffolds: the question's anchor clues (button 1) and its hint (button 2)
+    function scaffoldBox(q) {
+      if (state.scaffold === "hint") return `<div class="scaffold hint-box">
+        <div class="scaf-title">${ICON.bulb}Hint<button class="scaf-close">Close</button></div>${q.hintHtml || ""}</div>`;
+      if (state.scaffold !== "clues") return "";
+      const set = clueSet(q.unit);
+      const ids = [...q.clues, ...state.extraClues.filter(id => !q.clues.includes(id))];
+      return `<div class="scaffold clue-box">
+        <div class="scaf-title">${ICON.twine}Anchor clues for this question<button class="scaf-close">Close</button></div>
+        ${ids.map(id => clueCard(set, id, !q.clues.includes(id))).join("")}</div>`;
+    }
+    function wireScaffold(q) {
+      const open = kind => {
+        state.scaffold = state.scaffold === kind ? null : kind;
+        if (state.scaffold) {  // record what the student opened, for the review and the teacher's export
+          a.scaffolds = a.scaffolds || {};
+          a.scaffolds[q.id] = { ...(a.scaffolds[q.id] || {}), [kind]: true };
+          persist();
+        }
+        renderQuestion();
+      };
+      const cb = $("#clue-btn"), hb = $("#hint-btn");
+      if (cb) cb.onclick = () => open("clues");
+      if (hb) hb.onclick = () => open("hint");
+      $$(".scaf-close").forEach(b => b.onclick = () => { state.scaffold = null; renderQuestion(); });
+      $$(".scaffold .see-link").forEach(b => b.onclick = () => {
+        const id = b.dataset.see;
+        if (!q.clues.includes(id) && !state.extraClues.includes(id)) state.extraClues.push(id);
+        renderQuestion();
+        $(`.scaffold .clue-card[data-clue="${id}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      });
+    }
+
+    const useText = q => q.html || (q.section === "rw" && q.textOk !== false);
+    const mathStem = q => q.html ? `<div class="stem bank-stem">${q.stemHtml}</div>`
+      : `<div class="stem-imgs">${q.stemImgs.map(n => img(test, n, "Question")).join("")}</div>`;
+    function passageHtml(q) {
+      if (a.hl[q.id]) return a.hl[q.id];
+      if (useText(q) && !q.figure) return (q.passage || []).map(p => `<p>${p}</p>`).join("");
+      return q.stemImgs.map(n => img(test, n, "Passage")).join("");
+    }
+    function rwStem(q) {
+      if (!useText(q)) return `<div class="stem"><em>Answer the question shown on the left.</em></div>`;
+      return `<div class="stem">${q.stem}</div>`;
+    }
+    function choicesHtml(q, review) {
+      if (q.type !== "mcq") return "";
+      const elim = a.elim[q.id] || [];
+      return `<div class="choices ${q.choiceLayout === "grid" ? "grid" : ""}">${q.choices.map(c => {
+        const content = useText(q) && c.text ? c.text : img(test, c.img, `Choice ${c.label}`);
+        let cls = "choice";
+        if (!review) {
+          if (a.answers[q.id] === c.label) cls += " selected";
+          if (elim.includes(c.label)) cls += " struck";
+        } else {
+          if (c.label === q.answer) cls += " correct";
+          if (a.answers[q.id] === c.label) cls += c.label === q.answer ? " selected" : " yours-wrong";
+        }
+        return `<div class="${cls}" data-label="${c.label}">
+          <button class="choice-main" ${review ? "disabled" : ""}><span class="letter">${c.label}</span><span class="ctext">${content}</span></button>
+          ${!review && a.elimMode ? `<button class="strike-btn" title="Cross out">${elim.includes(c.label) ? "Undo" : c.label}</button>` : ""}
+        </div>`;
+      }).join("")}</div>`;
+    }
+    function wireChoices(q) {
+      $$(".choice").forEach(el => {
+        const label = el.dataset.label;
+        el.querySelector(".choice-main").onclick = () => {
+          a.answers[q.id] = a.answers[q.id] === label ? undefined : label;
+          a.elim[q.id] = (a.elim[q.id] || []).filter(x => x !== label);
+          persist(); renderQuestion();
+        };
+        const s = el.querySelector(".strike-btn");
+        if (s) s.onclick = () => {
+          const e = a.elim[q.id] || [];
+          a.elim[q.id] = e.includes(label) ? e.filter(x => x !== label) : [...e, label];
+          if (a.answers[q.id] === label && a.elim[q.id].includes(label)) a.answers[q.id] = undefined;
+          persist(); renderQuestion();
+        };
+      });
+    }
+
+    // ---------- student-produced response
+    function sprBox(q) {
+      const v = a.answers[q.id] || "";
+      return `<div class="spr-box"><input id="spr" type="text" inputmode="text" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="6" value="${esc(v)}" aria-label="Your answer">
+        <span class="spr-keys"><button class="spr-key" data-k="-" title="Make negative">&minus;</button><button class="spr-key" data-k="/" title="Fraction bar">/</button><button class="spr-key" data-k="." title="Decimal point">.</button></span>
+        <div class="err" id="spr-err"></div>
+        <div class="spr-preview">Answer preview: <span id="spr-prev"></span></div></div>`;
+    }
+    function wireSpr(q) {
+      const inp = $("#spr");
+      const paint = () => {
+        const v = inp.value.trim();
+        const chk = G.validEntry(v);
+        $("#spr-err").textContent = v && !chk.ok ? chk.reason : "";
+        const p = G.preview(v);
+        $("#spr-prev").innerHTML = !v ? "" : p.kind === "fraction"
+          ? `${esc(p.sign)}<span class="frac"><span>${esc(p.num || " ")}</span><span>${esc(p.den || " ")}</span></span>`
+          : `<b style="font-size:20px;color:var(--ink)">${esc(p.text)}</b>`;
+      };
+      inp.addEventListener("input", () => {
+        inp.value = inp.value.replace(/[^0-9./\-]/g, "");
+        const max = inp.value.startsWith("-") ? 6 : 5;
+        if (inp.value.length > max) inp.value = inp.value.slice(0, max);
+        a.answers[q.id] = inp.value.trim() || undefined; persist(); paint();
+      });
+      inp.addEventListener("keydown", e => { if (e.key === "Enter") inp.blur(); });
+      // tablets: keep the box in sight above the pop-up keyboard
+      inp.addEventListener("focus", () => setTimeout(() => inp.scrollIntoView({ block: "center" }), 350));
+      $$(".spr-key").forEach(b => {
+        b.addEventListener("pointerdown", e => e.preventDefault());
+        b.onclick = () => { inp.value = b.dataset.k === "-" ? (inp.value.startsWith("-") ? inp.value.slice(1) : "-" + inp.value)
+          : inp.value + b.dataset.k; inp.dispatchEvent(new Event("input")); };
+      });
+      paint();
+    }
+
+    // ---------- highlighting (R&W passages)
+    function wirePassage(q) {
+      const el = $("#passage");
+      el.classList.toggle("annotating", state.annotate);
+      $("#tool-hl")?.classList.toggle("on", state.annotate);
+      el.addEventListener("mouseup", () => {
+        if (!state.annotate) return;
+        const sel = window.getSelection();
+        if (!sel.rangeCount || sel.isCollapsed) return;
+        const r = sel.getRangeAt(0);
+        if (!el.contains(r.commonAncestorContainer)) return;
+        const startP = r.startContainer.parentElement?.closest("p"), endP = r.endContainer.parentElement?.closest("p");
+        if (!startP || startP !== endP) { toast("Highlight within one paragraph at a time."); sel.removeAllRanges(); return; }
+        const mark = document.createElement("mark");
+        mark.className = "hl";
+        mark.appendChild(r.extractContents());
+        r.insertNode(mark);
+        sel.removeAllRanges();
+        a.hl[q.id] = el.innerHTML; persist();
+      });
+      el.addEventListener("click", e => {
+        const m = e.target.closest("mark.hl");
+        if (!m || !state.annotate) return;
+        m.replaceWith(...m.childNodes);
+        el.normalize();
+        a.hl[q.id] = el.innerHTML; persist();
+      });
+    }
+    function toggleAnnotate() {
+      const q = qs()[a.qIdx[a.phase]];
+      if (!a.onReview[a.phase] && !(useText(q) && !q.figure)) { toast("This passage is an image, so it can't be highlighted."); return; }
+      state.annotate = !state.annotate;
+      $("#tool-hl").classList.toggle("on", state.annotate);
+      const p = $("#passage"); if (p) p.classList.toggle("annotating", state.annotate);
+      if (state.annotate) toast("Select text in the passage to highlight it. Click a highlight to remove it.");
+    }
+
+    function wireDivider() {
+      const d = $("#divider"), split = $("#split");
+      if (!d) return;
+      if (a.splitPct) split.style.setProperty("--left", a.splitPct + "%");
+      d.onpointerdown = e => {
+        e.preventDefault();
+        d.setPointerCapture(e.pointerId);
+        const rect = split.getBoundingClientRect();
+        d.onpointermove = ev => {
+          const pct = Math.min(75, Math.max(25, ((ev.clientX - rect.left) / rect.width) * 100));
+          split.style.setProperty("--left", pct + "%"); a.splitPct = pct;
+        };
+        d.onpointerup = d.onpointercancel = () => { d.onpointermove = null; persist(); };
+      };
+    }
+
+    // ---------- question navigator
+    function toggleNav() { state.navOpen = !state.navOpen; paintNav(); }
+    function paintNav() {
+      $("#qnav-pop")?.remove();
+      $("#qnav-btn").classList.toggle("open", state.navOpen);
+      if (!state.navOpen) return;
+      const list = qs();
+      const pop = document.createElement("div");
+      pop.className = "popover"; pop.id = "qnav-pop";
+      pop.innerHTML = `<h3>${a.kind === "bank" ? esc(a.title)
+        : `Section ${phase().section === "rw" ? 1 : 2}, Module ${phase().module}: ${SECTION_NAME[phase().section]}`} Questions</h3>
+        <div class="legend"><span>&#9679; Current</span><span>&#9633; Unanswered</span><span style="color:var(--mark)">&#9873; For Review</span></div>
+        <div class="qgrid">${list.map((q, i) => `<button class="qcell ${answered(q) ? "answered" : ""} ${a.marked[q.id] ? "marked" : ""}
+          ${!a.onReview[a.phase] && i === a.qIdx[a.phase] ? "current" : ""}" data-i="${i}">${i + 1}</button>`).join("")}</div>
+        <div class="center"><button class="btn" id="go-review">Go to Review Page</button></div>`;
+      $("#stage").appendChild(pop);
+      $$(".qcell", pop).forEach(b => b.onclick = () => { a.onReview[a.phase] = false; a.qIdx[a.phase] = Number(b.dataset.i); state.navOpen = false; persist(); renderQuestion(); paintNav(); });
+      $("#go-review").onclick = () => { state.navOpen = false; paintNav(); a.onReview[a.phase] = true; persist(); renderReviewPage(); };
+    }
+    const answered = q => a.answers[q.id] !== undefined && a.answers[q.id] !== "";
+
+    function goBack() {
+      if (a.onReview[a.phase]) { a.onReview[a.phase] = false; persist(); renderQuestion(); return; }
+      if (a.qIdx[a.phase] > 0) { a.qIdx[a.phase]--; persist(); renderQuestion(); }
+    }
+    function goNext() {
+      if (a.onReview[a.phase]) return confirmSubmit();
+      const list = qs();
+      if (a.qIdx[a.phase] < list.length - 1) { a.qIdx[a.phase]++; persist(); renderQuestion(); }
+      else { a.onReview[a.phase] = true; persist(); renderReviewPage(); }
+    }
+
+    // ---------- review page
+    function renderReviewPage() {
+      const list = qs();
+      const open = list.filter(q => !answered(q)).length;
+      const marked = list.filter(q => a.marked[q.id]).length;
+      $("#qnav-btn").innerHTML = `Review <span class="caret">&#9662;</span>`;
+      $("#back-btn").disabled = false;
+      $("#next-btn").textContent = "Submit module";
+      $("#stage").innerHTML = `<div class="single"><div class="review-page">
+        <h2>Check your work</h2>
+        <p>Until time runs out, you can go back to any question in this module. When you're ready, choose <b>Submit module</b>.
+        You can't return to this module after you submit it.</p>
+        <div class="card">
+          <h3 style="margin-top:0">${esc(modLabel(a, phase()))} Questions</h3>
+          <div class="legend" style="justify-content:flex-start"><span>${list.length - open} answered</span><span>${open} unanswered</span><span>${marked} marked for review</span></div>
+          <div class="qgrid">${list.map((q, i) => `<button class="qcell ${answered(q) ? "answered" : ""} ${a.marked[q.id] ? "marked" : ""}" data-i="${i}">${i + 1}</button>`).join("")}</div>
+        </div></div></div>`;
+      $$(".qcell").forEach(b => b.onclick = () => { a.onReview[a.phase] = false; a.qIdx[a.phase] = Number(b.dataset.i); persist(); renderQuestion(); });
+    }
+    function confirmSubmit() {
+      const open = qs().filter(q => !answered(q)).length;
+      modal(`<h2>Submit this module?</h2><p>${open ? `You have <b>${open}</b> unanswered question${open > 1 ? "s" : ""}. ` : ""}
+        After you submit, you can't come back to this module.</p>`,
+        [{ label: "Keep working" }, { label: "Submit module", primary: true, action: nextPhase }]);
+    }
+
+    function nextPhase() {
+      modalRoot.innerHTML = "";
+      closePanels();
+      state.annotate = false;
+      if (a.phase < a.plan.length - 1) { a.phase++; persist(); frame(); }
+      else finish();
+    }
+    function finish() {
+      a.finishedAt = Date.now(); persist();
+      stopRunner();
+      results(a.id);
+    }
+
+    // ---------- break
+    function renderBreak() {
+      const next = a.plan[a.phase + 1];
+      app.innerHTML = `<div class="runner"><div class="interstitial"><div>
+        <h1>Take a 10-minute break</h1>
+        <div class="big" id="break-clock">${fmtTime(a.timeLeft[a.phase])}</div>
+        <p>You've finished the Reading and Writing section. Stretch, get some water, and come back before the timer runs out.
+        The next section is ${SECTION_NAME[next.section]}. When the break ends, the next module starts automatically.</p>
+        <button class="btn gold" id="resume-btn">Resume testing</button></div></div></div>`;
+      $("#resume-btn").onclick = nextPhase;
+    }
+
+    // ---------- calculator & reference
+    function toggleCalc() {
+      if (calcPanel) {  // hide/show, keeping the calculator's work for this module
+        const shown = calcPanel.style.display !== "none";
+        calcPanel.style.display = shown ? "none" : "flex";
+        $("#tool-calc").classList.toggle("on", !shown);
+        return;
+      }
+      calcPanel = floating("Calculator", Math.min(430, innerWidth - 16), Math.min(560, innerHeight - 100), 16, 80, body => {
+        if (CFG.calculator === "builtin") {
+          if (window.math && window.SATV_CALC) window.SATV_CALC.mount(body);
+          else body.innerHTML = `<div style="padding:18px">The calculator couldn't load. It needs an internet connection.</div>`;
+          body.insertAdjacentHTML("afterbegin", `<div class="calc-note">This page can't embed Desmos, so this is a simpler
+            graphing calculator. <a href="https://www.desmos.com/calculator" target="_blank" rel="noopener">Open Desmos in a new tab</a>
+            to practice with the calculator the SAT uses.</div>`);
+          return;
+        }
+        if (!CFG.desmosApiKey) {
+          body.innerHTML = `<iframe id="calc" title="Desmos graphing calculator" src="https://www.desmos.com/calculator" style="border:0"></iframe>`;
+          return;
+        }
+        body.innerHTML = `<div id="calc"></div>`;
+        loadDesmos().then(() => {
+          desmos = window.Desmos.GraphingCalculator($("#calc"), { keypad: true, expressions: true, settingsMenu: true, zoomButtons: true });
+          if (a.calcState) try { desmos.setState(a.calcState); } catch (e) { /* ignore */ }
+        }).catch(() => {
+          body.innerHTML = `<div style="padding:18px">The calculator couldn't load. It needs an internet connection, and a Desmos key in <code>app/config.js</code>.</div>`;
+        });
+      }, () => { calcPanel.style.display = "none"; $("#tool-calc")?.classList.remove("on"); }, true);
+      $("#tool-calc").classList.add("on");
+    }
+    function closeCalc() {
+      if (desmos) { try { a.calcState = desmos.getState(); persist(); desmos.destroy(); } catch (e) { /* ignore */ } desmos = null; }
+      calcPanel?.remove(); calcPanel = null;
+      $("#tool-calc")?.classList.remove("on");
+    }
+    function toggleRef() {
+      if (refPanel) { refPanel.remove(); refPanel = null; $("#tool-ref").classList.remove("on"); return; }
+      refPanel = floating("Reference", Math.min(470, innerWidth - 16), Math.min(520, innerHeight - 100), window.innerWidth - 500, 80, body => { body.innerHTML = window.SATV_REFERENCE; },
+        () => { refPanel.remove(); refPanel = null; $("#tool-ref")?.classList.remove("on"); });
+      $("#tool-ref").classList.add("on");
+    }
+    function closePanels() { closeCalc(); if (refPanel) { refPanel.remove(); refPanel = null; } }
+    cleanup.push(closePanels);
+
+    function floating(title, w, h, x, y, fill, onClose, expandable) {
+      const el = document.createElement("div");
+      el.className = "floating";
+      Object.assign(el.style, { width: w + "px", height: h + "px", left: Math.max(8, x) + "px", top: y + "px" });
+      el.innerHTML = `<div class="fhead">${esc(title)}<span class="spacer"></span>
+        ${expandable ? `<button data-act="grow">Expand</button>` : ""}<button data-act="close">Close</button></div><div class="fbody"></div>`;
+      document.body.appendChild(el);
+      fill(el.querySelector(".fbody"));
+      el.querySelector('[data-act="close"]').onclick = onClose;
+      const grow = el.querySelector('[data-act="grow"]');
+      if (grow) grow.onclick = () => {
+        const big = el.dataset.big === "1";
+        Object.assign(el.style, big ? { width: w + "px", height: h + "px" } : { width: Math.min(900, innerWidth - 40) + "px", height: (innerHeight - 160) + "px" });
+        el.dataset.big = big ? "0" : "1"; grow.textContent = big ? "Expand" : "Shrink";
+        if (desmos) desmos.resize();
+      };
+      const head = el.querySelector(".fhead");
+      head.onpointerdown = e => {
+        if (e.target.tagName === "BUTTON") return;
+        head.setPointerCapture(e.pointerId);
+        const sx = e.clientX - el.offsetLeft, sy = e.clientY - el.offsetTop;
+        head.onpointermove = ev => {
+          el.style.left = Math.min(innerWidth - 60, Math.max(0, ev.clientX - sx)) + "px";
+          el.style.top = Math.min(innerHeight - 40, Math.max(0, ev.clientY - sy)) + "px";
+        };
+        head.onpointerup = head.onpointercancel = () => { head.onpointermove = null; };
+      };
+      return el;
+    }
+
+    frame();
+  }
+
+  let desmosLoading = null;
+  function loadDesmos() {
+    if (window.Desmos) return Promise.resolve();
+    if (desmosLoading) return desmosLoading;
+    desmosLoading = new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = `https://www.desmos.com/api/${CFG.desmosVersion}/calculator.js?apiKey=${encodeURIComponent(CFG.desmosApiKey)}`;
+      s.onload = () => window.Desmos ? resolve() : reject();
+      s.onerror = () => { desmosLoading = null; reject(); };
+      document.head.appendChild(s);
+    });
+    return desmosLoading;
+  }
+
+  const SPR_DIRECTIONS = `
+    <h3>Entering your answer</h3>
+    <ul>
+      <li>If you find more than one correct answer, enter only one.</li>
+      <li>You can enter up to 5 characters for a positive answer and up to 6 characters (including the negative sign) for a negative answer.</li>
+      <li>If your answer is a fraction that doesn't fit, enter its decimal form instead.</li>
+      <li>If your answer is a decimal that doesn't fit, cut it off or round it at the fourth digit.</li>
+      <li>Write a mixed number such as 3&frac12; as an improper fraction (7/2) or a decimal (3.5).</li>
+      <li>Don't enter symbols such as a percent sign, comma, or dollar sign.</li>
+    </ul>
+    <table><tr><th>Answer</th><th>Acceptable ways to enter it</th><th>Not accepted</th></tr>
+      <tr><td>3.5</td><td>3.5 &nbsp; 3.50 &nbsp; 7/2</td><td>31/2 &nbsp; 3 1/2</td></tr>
+      <tr><td>2/3</td><td>2/3 &nbsp; .6666 &nbsp; .6667 &nbsp; 0.666 &nbsp; 0.667</td><td>0.66 &nbsp; .66 &nbsp; 0.67 &nbsp; .67</td></tr>
+      <tr><td>&minus;1/3</td><td>&minus;1/3 &nbsp; &minus;.3333 &nbsp; &minus;0.333</td><td>&minus;.33 &nbsp; &minus;0.33</td></tr>
+    </table>`;
+
+  // ------------------------------------------------------------ modal & toast
+  function modal(html, buttons, onClose) {
+    modalRoot.innerHTML = `<div class="modal-back"><div class="modal">${html}<div class="actions">${buttons.map((b, i) =>
+      `<button class="btn ${b.primary ? "primary" : ""}" data-i="${i}">${esc(b.label)}</button>`).join("")}</div></div></div>`;
+    $$(".actions .btn", modalRoot).forEach(btn => btn.onclick = () => {
+      const b = buttons[Number(btn.dataset.i)];
+      modalRoot.innerHTML = "";
+      if (onClose) onClose();
+      if (b.action) b.action();
+    });
+  }
+  function toast(text) {
+    const t = document.createElement("div");
+    Object.assign(t.style, { position: "fixed", top: "84px", left: "50%", transform: "translateX(-50%)", background: "#18233d", color: "#fff",
+      padding: "10px 18px", borderRadius: "999px", zIndex: 60, fontSize: "14px", boxShadow: "0 6px 20px rgba(0,0,0,.25)" });
+    t.textContent = text;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 3800);
+  }
+
+  // ============================================================ SCORING
+  function tally(a, test) {
+    const mods = a.plan.filter(p => p.kind === "module").map(p => {
+      const list = moduleQuestions(test, p.section, p.module);
+      const right = list.filter(q => G.grade(q, a.answers[q.id])).length;
+      return { ...p, list, right, total: list.length };
+    });
+    const sections = {};
+    for (const m of mods) {
+      sections[m.section] = sections[m.section] || { right: 0, total: 0 };
+      sections[m.section].right += m.right; sections[m.section].total += m.total;
+    }
+    const full = mods.length === 4;
+    if (full) for (const s of ["rw", "math"]) {
+      const range = test.scoreTable?.[s]?.[String(sections[s].right)];
+      if (range) { sections[s].range = range; sections[s].score = Math.round((range[0] + range[1]) / 20) * 10; }
+    }
+    return { mods, sections, full };
+  }
+  function scoreLine(a) {
+    if (a.summary?.total) return `${a.summary.total} (R&W ${a.summary.rw}, Math ${a.summary.math})`;
+    if (a.summary?.raw) return a.summary.raw;
+    return "Finished";
+  }
+
+  // ============================================================ RESULTS
+  function results(id) {
+    stopRunner();
+    const a = store.attempts.find(x => x.id === id);
+    loadTest(a.testId).then(test => {
+      const t = tally(a, test);
+      const s = t.sections;
+      if (t.full && s.rw.score && s.math.score) a.summary = { total: s.rw.score + s.math.score, rw: s.rw.score, math: s.math.score };
+      else if (a.kind === "bank") a.summary = { raw: `${t.mods[0].right}/${t.mods[0].total} correct` };
+      else a.summary = { raw: t.mods.map(m => `${planLabel(m)}: ${m.right}/${m.total}`).join("; ") };
+      save();
+      document.title = "Results | SAT Vault";
+      const skills = {};
+      t.mods.flatMap(m => m.list).forEach(q => {
+        if (!q.skill) return;
+        const k = `${q.domain}|${q.skill}`;
+        skills[k] = skills[k] || { right: 0, total: 0 };
+        skills[k].total++; if (G.grade(q, a.answers[q.id])) skills[k].right++;
+      });
+      // Practice sets: how the student did by lesson (mixed sets) and by anchor clue, and which scaffolds they opened.
+      const allQs = t.mods.flatMap(m => m.list);
+      const usedScaf = a.scaffolds || {};
+      const tallyBy = keyOf => {
+        const out = new Map();
+        allQs.forEach(q => [].concat(keyOf(q) || []).forEach(k => {
+          const v = out.get(k) || { right: 0, total: 0, opened: 0 };
+          v.total++; if (G.grade(q, a.answers[q.id])) v.right++;
+          if (usedScaf[q.id]?.clues || usedScaf[q.id]?.hint) v.opened++;
+          out.set(k, v);
+        }));
+        return out;
+      };
+      const set = a.kind === "bank" ? clueSet(test.unit || allQs[0]?.unit) : null;
+      const byLesson = test.mixed ? tallyBy(q => q.bankCode) : null;
+      const byClue = set ? tallyBy(q => q.clues) : null;
+      const nClues = allQs.filter(q => usedScaf[q.id]?.clues).length, nHints = allQs.filter(q => usedScaf[q.id]?.hint).length;
+      const bar = v => `<td>${v.right}/${v.total}</td><td><div class="bar"><i style="width:${(100 * v.right / v.total).toFixed(0)}%"></i></div></td>`;
+      const lessonTable = byLesson ? `<h2>By lesson</h2><div class="card"><table class="skills">
+          <tr><th>Lesson</th><th>Correct</th><th></th><th>Clues or hint opened</th></tr>
+          ${[...byLesson].map(([code, v]) => { const b = BANKS.find(x => x.code === code);
+            return `<tr><td>${esc(b ? `${b.lessonShort}: ${b.title}` : code)}</td>${bar(v)}<td>${v.opened}</td></tr>`; }).join("")}
+          </table></div>` : "";
+      const clueTable = byClue && byClue.size ? `<h2>By anchor clue</h2><div class="card"><table class="skills">
+          <tr><th>Anchor clue</th><th>Correct</th><th></th><th>Clues or hint opened</th></tr>
+          ${[...byClue].filter(([id]) => set.byId[id]).sort((x, y) => set.byId[x[0]].n - set.byId[y[0]].n).map(([id, v]) =>
+            `<tr><td>${set.byId[id].n}. ${esc(set.byId[id].title)}</td>${bar(v)}<td>${v.opened}</td></tr>`).join("")}
+          </table><p class="note" style="margin:8px 0 0">A question that uses two clues counts under both.</p></div>` : "";
+      app.innerHTML = `<div class="results">
+        <div class="row" style="justify-content:space-between">
+          <div><h1 style="margin:0">${esc(a.title)}</h1><div style="color:var(--ink-soft)">${esc(a.student)} &middot; ${new Date(a.startedAt).toLocaleString()}</div></div>
+          <button class="btn" id="home-btn">Back to home</button></div>
+        ${canTurnIn(a) ? `<div class="card turnin ${a.sentAt ? "sent" : ""}"><div>
+            <b>${a.sentAt ? "Turned in" : "Turn in your results"}</b><br>
+            <span class="note">${a.sentAt ? `Sent ${esc(new Date(a.sentAt).toLocaleString())}. If the new tab didn't say “Turned in,” send it again.`
+              : "Your teacher gets your score and answers. A new tab opens and should say “Turned in.”"}</span></div>
+            <button class="btn ${a.sentAt ? "" : "gold"}" id="turnin-btn">${a.sentAt ? "Send again" : "Turn in"}</button></div>` : ""}
+        ${t.full && s.rw.score ? `<div class="scorebox">
+          <div class="score"><div class="n">${s.rw.score + s.math.score}</div><div class="l">Estimated total score</div>
+            <div class="r">range ${s.rw.range[0] + s.math.range[0]}&ndash;${s.rw.range[1] + s.math.range[1]}</div></div>
+          <div class="score"><div class="n">${s.rw.score}</div><div class="l">Reading and Writing</div><div class="r">${s.rw.right}/${s.rw.total} correct &middot; range ${s.rw.range[0]}&ndash;${s.rw.range[1]}</div></div>
+          <div class="score"><div class="n">${s.math.score}</div><div class="l">Math</div><div class="r">${s.math.right}/${s.math.total} correct &middot; range ${s.math.range[0]}&ndash;${s.math.range[1]}</div></div>
+        </div>
+        <p class="note" style="margin-top:4px">Unofficial estimate from the score conversion table for this practice test.${test.scoreTableNote ? " " + esc(test.scoreTableNote) : ""}</p>`
+        : a.kind === "bank" ? `<div class="scorebox one"><div class="score"><div class="n">${t.mods[0].right}<small>/${t.mods[0].total}</small></div>
+            <div class="l">Questions correct</div><div class="r">${esc(test.course)} &middot; ${esc(test.lesson)}</div>
+            ${set ? `<div class="r">Clues opened on ${nClues} &middot; hint opened on ${nHints} question${nHints === 1 ? "" : "s"}</div>` : ""}</div></div>`
+        : `<p>${t.mods.map(m => `<b>${planLabel(m)}:</b> ${m.right} of ${m.total} correct`).join("<br>")}</p>`}
+        ${t.mods.map(m => `<h2>${a.kind === "bank" ? "Questions" : planLabel(m)} <span style="font-weight:400;font-size:15px;color:var(--ink-soft)">${m.right}/${m.total}</span></h2>
+          <div class="qresults">${m.list.map((q, i) => {
+            const r = a.answers[q.id];
+            const cls = r === undefined || r === "" ? "blank" : G.grade(q, r) ? "right" : "wrong";
+            const sc = usedScaf[q.id] && (usedScaf[q.id].clues || usedScaf[q.id].hint);
+            return `<button class="qres ${cls}" data-q="${q.id}" title="Question ${i + 1}${sc ? " (clues or hint opened)" : ""}">${i + 1}${sc ? `<i class="sc-dot"></i>` : ""}</button>`;
+          }).join("")}</div>`).join("")}
+        ${Object.keys(skills).length ? `<h2>${a.kind === "bank" ? "Skills" : "Reading and Writing skills"}</h2><div class="card"><table class="skills">
+          <tr><th>Domain</th><th>Skill</th><th>Correct</th><th></th></tr>
+          ${Object.entries(skills).sort().map(([k, v]) => { const [d, sk] = k.split("|"); return `<tr><td>${esc(d)}</td><td>${esc(sk)}</td>
+            <td>${v.right}/${v.total}</td><td><div class="bar"><i style="width:${(100 * v.right / v.total).toFixed(0)}%"></i></div></td></tr>`; }).join("")}
+          </table></div>` : ""}
+        ${lessonTable}${clueTable}
+        <p class="note">Green is correct, red is incorrect, grey is unanswered.${set ? " A gold dot means the clues or the hint were opened." : ""}
+          Select a question to see the answer and explanation.</p>
+      </div>`;
+      $("#home-btn").onclick = home;
+      const tb = $("#turnin-btn");
+      if (tb) tb.onclick = () => turnIn(a, test, () => results(a.id));
+      $$(".qres").forEach(b => b.onclick = () => reviewQuestion(a, test, test.questions.find(q => q.id === b.dataset.q)));
+    }).catch(err => { home(); notice("Something went wrong", err.message); });
+  }
+
+  function reviewQuestion(a, test, q) {
+    const r = a.answers[q.id];
+    const ok = G.grade(q, r);
+    const useText = q.section === "rw" && q.textOk !== false;
+    const passage = q.html ? "" : q.section === "rw" ? (useText && !q.figure ? (q.passage || []).map(p => `<p>${p}</p>`).join("") : q.stemImgs.map(n => img(test, n)).join("")) : "";
+    const stem = q.html ? `<div class="stem bank-stem">${q.stemHtml}</div>`
+      : q.section === "rw" ? (useText ? `<div class="stem">${q.stem}</div>` : "") : `<div class="stem-imgs">${q.stemImgs.map(n => img(test, n)).join("")}</div>`;
+    const choices = q.type === "mcq" ? `<div class="choices">${q.choices.map(c => {
+      let cls = "choice";
+      if (c.label === q.answer) cls += " correct";
+      if (r === c.label && c.label !== q.answer) cls += " yours-wrong";
+      const content = (useText || q.html) && c.text ? c.text : img(test, c.img);
+      return `<div class="${cls}"><div class="choice-main"><span class="letter">${c.label}</span><span class="ctext">${content}</span></div></div>`;
+    }).join("")}</div>` : `<p>Your answer: <b>${esc(r || "(blank)")}</b><br>Accepted answers: <b>${q.answer.map(esc).join(", ")}</b></p>`;
+    const ex = (!q.html && q.explanation) || {};
+    const explanation = q.html ? q.explanationHtml
+        + Object.entries(q.whyWrong || {}).map(([L, t]) => `<p><b>Choice ${L}</b> is incorrect. ${t}</p>`).join("")
+        + (q.desmos?.length ? `<div class="desmos-box"><b>Desmos strategy</b><ol>${q.desmos.map(s => `<li>${s}</li>`).join("")}</ol></div>` : "")
+      : q.section === "math" && ex.imgs?.length ? ex.imgs.map(n => img(test, n)).join("")
+      : (ex.paras || []).map(p => `<p>${p}</p>`).join("");
+    const set = q.clues && q.clues.length ? clueSet(q.unit) : null;
+    const used = (a.scaffolds || {})[q.id] || {};
+    const opened = [used.clues && "the clues", used.hint && "the hint"].filter(Boolean);
+    const scaf = set ? `<h3>${ICON.twine}Anchor clues and hint</h3>
+      <p class="scaf-used">${opened.length ? `You opened ${opened.join(" and ")} on this question.` : "You didn't open the clues or the hint on this question."}</p>
+      ${q.clues.map(id => clueCard(set, id, false)).join("")}
+      <div class="scaffold hint-box"><div class="scaf-title">${ICON.bulb}Hint</div>${q.hintHtml || ""}</div>` : "";
+    modal(`<div class="row" style="justify-content:space-between"><h2 style="margin:0">${q.html ? esc(test.title) : planLabel(q)}, Question ${q.number}</h2>
+        <span class="verdict ${ok ? "right" : "wrong"}">${r === undefined || r === "" ? "Not answered" : ok ? "Correct" : "Incorrect"}</span></div>
+      <p>${q.lessonLabel ? `<span class="tag">${esc(q.lessonLabel)}</span>` : ""}${q.skill ? `<span class="tag">${esc(q.domain)}</span><span class="tag">${esc(q.skill)}</span>` : ""}<span class="tag">${esc(q.source)}</span></p>
+      ${passage ? `<div class="passage" style="font-size:16px">${passage}</div>` : ""}${stem}${choices}
+      <h3>Explanation</h3><div class="explain">${explanation || "<em>No explanation available.</em>"}</div>
+      ${scaf ? `<div class="review-scaf">${scaf}</div>` : ""}`,
+      [{ label: "Close", primary: true }]);
+    if (set) wireSeeLinks($(".review-scaf", modalRoot), set);
+  }
+
+  // ============================================================ EXPORT
+  function download(name, rows) {
+    const csv = rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    const link = Object.assign(document.createElement("a"), { href: url, download: name });
+    document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  async function exportScores() {
+    const rows = [["Student", "Date", "Test", "Modules", "R&W correct", "Math correct", "R&W score", "Math score", "Total score"]];
+    for (const a of store.attempts.filter(x => x.finishedAt)) {
+      const test = await loadTest(a.testId).catch(() => null);
+      if (!test) continue;
+      const t = tally(a, test), s = t.sections;
+      rows.push([a.student, new Date(a.startedAt).toISOString(), a.title, t.mods.map(planLabel).join(" + "),
+        s.rw ? `${s.rw.right}/${s.rw.total}` : "", s.math ? `${s.math.right}/${s.math.total}` : "",
+        s.rw?.score ?? "", s.math?.score ?? "", s.rw?.score && s.math?.score ? s.rw.score + s.math.score : ""]);
+    }
+    download("sat-vault-scores.csv", rows);
+  }
+  async function exportDetail() {
+    const rows = [["Student", "Date", "Test", "Section", "Module", "Question", "Domain", "Skill", "Response", "Correct answer", "Correct",
+      "Question ID", "Clues opened", "Hint opened"]];
+    for (const a of store.attempts.filter(x => x.finishedAt)) {
+      const test = await loadTest(a.testId).catch(() => null);
+      if (!test) continue;
+      for (const m of tally(a, test).mods) for (const q of m.list) {
+        rows.push([a.student, new Date(a.startedAt).toISOString(), a.title, SECTION_NAME[q.section], q.module, q.number,
+          q.domain || "", q.skill || "", a.answers[q.id] ?? "", Array.isArray(q.answer) ? q.answer.join(" or ") : q.answer,
+          G.grade(q, a.answers[q.id]) ? 1 : 0, q.id, a.scaffolds?.[q.id]?.clues ? 1 : 0, a.scaffolds?.[q.id]?.hint ? 1 : 0]);
+      }
+    }
+    download("sat-vault-answers.csv", rows);
+  }
+
+  // ============================================================ TURN IN (classroom edition)
+  // Sends one finished attempt to the teacher's Google Apps Script (CFG.resultsUrl), which adds it to
+  // their Google Sheet. It posts a form into a new tab: a top-level visit carries the student's school
+  // Google sign-in, so the script records their email itself (a cross-site fetch would not).
+  function turnInPayload(a, test) {
+    const t = tally(a, test), list = t.mods.flatMap(m => m.list);
+    const allowed = Math.round(moduleMinutes(test, a.plan[0]) * (a.mult || 1) * 60);
+    return {
+      v: 1, attemptId: a.id, student: a.student || "", setId: a.testId, title: a.title, kind: a.kind,
+      startedAt: new Date(a.startedAt).toISOString(), finishedAt: new Date(a.finishedAt || Date.now()).toISOString(),
+      mult: a.mult || 1, secondsAllowed: a.kind === "bank" ? allowed : null,
+      secondsUsed: a.kind === "bank" ? Math.max(0, allowed - (a.timeLeft?.[0] ?? 0)) : null,
+      right: list.filter(q => G.grade(q, a.answers[q.id])).length, total: list.length,
+      clues: list.filter(q => a.scaffolds?.[q.id]?.clues).length, hints: list.filter(q => a.scaffolds?.[q.id]?.hint).length,
+      questions: list.map((q, i) => ({
+        n: i + 1, id: q.id, lesson: q.lessonLabel || "", response: a.answers[q.id] ?? "",
+        answer: Array.isArray(q.answer) ? q.answer.join(" or ") : q.answer, correct: G.grade(q, a.answers[q.id]) ? 1 : 0,
+        clues: a.scaffolds?.[q.id]?.clues ? 1 : 0, hint: a.scaffolds?.[q.id]?.hint ? 1 : 0 })),
+    };
+  }
+  function turnIn(a, test, after) {
+    const form = Object.assign(document.createElement("form"), { method: "post", action: CFG.resultsUrl, target: "_blank" });
+    form.appendChild(Object.assign(document.createElement("input"), { type: "hidden", name: "payload", value: JSON.stringify(turnInPayload(a, test)) }));
+    document.body.appendChild(form); form.submit(); form.remove();
+    a.sentAt = Date.now(); save();
+    toast("A new tab opened to turn in your results. Check that it says “Turned in.”");
+    if (after) after();
+  }
+  const canTurnIn = a => Boolean(CFG.resultsUrl && a.finishedAt);
+
+  // ------------------------------------------------------------ start
+  // Tablets: size the test screen to the part not covered by the pop-up keyboard,
+  // so the answer box and the Back/Next bar stay visible while typing.
+  if (window.visualViewport) {
+    const fit = () => {
+      document.documentElement.style.setProperty("--app-h", Math.round(window.visualViewport.height) + "px");
+      if (document.querySelector(".runner")) window.scrollTo(0, 0);
+    };
+    window.visualViewport.addEventListener("resize", fit);
+    fit();
+  }
+  // Banks come from banks.js (window.SATV_BANKS + window.SATV_CLUES) or, on a hosted page, from
+  // CFG.banksUrl ({ banks, clueSets }, or a plain list from older builds).
+  if (window.SATV_BANKS) { addBanks(window.SATV_BANKS, window.SATV_CLUES); home(); }
+  else if (CFG.banksUrl) {
+    app.innerHTML = `<div class="home"><p class="empty">Loading practice sets&hellip;</p></div>`;
+    fetch(CFG.banksUrl).then(r => { if (!r.ok) throw new Error(); return r.json(); })
+      .then(data => { addBanks(data); home(); })
+      .catch(() => { home(); notice("Practice sets didn't load", "Check your internet connection, then reload the page."); });
+  } else home();
+})();
+</script>
