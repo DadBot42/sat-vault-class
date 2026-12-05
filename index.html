@@ -45,6 +45,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .brand { display: flex; align-items: center; gap: 14px; margin-bottom: 6px; }
 .brand-mark { width: 46px; height: 46px; border-radius: 12px; background: var(--vault); display: grid; place-items: center; color: var(--gold); font-weight: 800; font-size: 18px; letter-spacing: .5px; }
 .brand h1 { margin: 0; font-size: 28px; }
+.settings-btn { margin-left: auto; }
+.notice-line { font-size: 12px; color: var(--ink-soft); text-align: center; margin: 22px 0 4px; }
+.settings-head { margin: 8px 0 0; font-size: 16px; }
+.about-box { text-align: center; padding: 18px 8px 4px; }
+.about-box p { margin: 6px 0; }
+.about-box .about-name { display: block; font-size: 22px; margin-bottom: 10px; }
+.about-box .note { margin-top: 18px; }
 .brand small { display: block; color: var(--ink-soft); font-size: 14px; font-weight: 400; }
 .home h2 { font-size: 18px; margin: 34px 0 12px; }
 .card { border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; background: #fff; }
@@ -490,7 +497,7 @@ window.SATV_CONFIG = {
 
 Object.assign(window.SATV_CONFIG, { noDownloads: true, edition: "class", resultsUrl: "https://script.google.com/a/macros/eps.k12.mi.us/s/AKfycbz8an-okrkFt4M8MdG4JWdjs-pgCNt5I4bTZ_VmHJUuoLub9-ThsmSZ2b87_pdYshqaOA/exec", codesUrl: "https://script.google.com/macros/s/AKfycbz_EeGkIFkYWm7c_qtS3KKAMd8FP211Z5GFe7wAhfCRFXQzG8Z-p4jq0sV1pp8ni2eR4A/exec" });
 window.SATV_MANIFEST = [];
-</script>
+window.SATV_PUBLISHED = "2026-12-05";</script>
 <script>// Grading for multiple-choice and student-produced response (SPR) answers.
 // SPR rules follow the SAT's published entry rules: up to 5 characters for a positive
 // answer and 6 for a negative one; a decimal that fills every space may be truncated
@@ -6705,6 +6712,30 @@ window.SATV_CLUES = {"algebra2-unit2": {"unit": {"key": "algebra2-unit2", "title
     modalRoot.innerHTML = "";
   }
 
+  // ============================================================ COPYRIGHT NOTICE
+  // CLAUDE.md "Copyright notice": the app's name, "Published: <date of this publish>", "(c) <year> DadBot42",
+  // no build ids or versions. tools/build_web.py stamps window.SATV_PUBLISHED (yyyy-mm-dd) on the day it builds;
+  // the unbuilt local app shows today's date.
+  function published() {
+    const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(window.SATV_PUBLISHED || "");
+    const d = m ? { y: +m[1], mo: +m[2] - 1, day: +m[3] }
+      : (n => ({ y: n.getFullYear(), mo: n.getMonth(), day: n.getDate() }))(new Date());
+    return { label: `${MONTHS[d.mo]} ${d.day}, ${d.y}`, year: d.y };
+  }
+  function settingsMenu() {
+    const pub = published();
+    modal(`<h2>Settings</h2>
+      <h3 class="settings-head">About</h3>
+      <div class="about-box">
+        <strong class="about-name">SAT Vault</strong>
+        <p>Published: ${esc(pub.label)}</p>
+        <p>&copy; ${pub.year} DadBot42</p>
+        <p class="note">Simulated Assessment Trials Vault. Not affiliated with or endorsed by College Board.
+        SAT is a registered trademark of College Board.</p>
+      </div>`, [{ label: "Close", primary: true }]);
+  }
+
   // ============================================================ HOME
   function home() {
     stopRunner();
@@ -6713,7 +6744,8 @@ window.SATV_CLUES = {"algebra2-unit2": {"unit": {"key": "algebra2-unit2", "title
     app.innerHTML = `
     <div class="home">
       <div class="brand"><div class="brand-mark">SV</div>
-        <h1>SAT Vault<small>Simulated Assessment Trials Vault</small></h1></div>
+        <h1>SAT Vault<small>Simulated Assessment Trials Vault</small></h1>
+        <button class="btn small settings-btn" id="settings" title="Settings" aria-label="Settings">&#9881; Settings</button></div>
       ${CODE_MODE ? `<div class="card steps"><b>How to take a test</b><ol>
         <li>Type the <b>test code</b> your teacher gave you and press <b>Check</b>.</li>
         <li>Choose your <b>class hour</b> and your <b>name</b>. If your name isn't there, tell your teacher.</li>
@@ -6771,7 +6803,9 @@ window.SATV_CLUES = {"algebra2-unit2": {"unit": {"key": "algebra2-unit2", "title
       : `<p class="note">SAT Vault is a practice tool. It is not affiliated with or endorsed by College Board.
       SAT is a registered trademark of College Board. Official practice questions are College Board's
       copyrighted material and are used here for private classroom practice only. Score estimates are unofficial.</p>`}
+      <p class="notice-line">SAT Vault &middot; Published: ${esc(published().label)} &middot; &copy; ${published().year} DadBot42</p>
     </div>`;
+    $("#settings").onclick = settingsMenu;
     $("#student")?.addEventListener("input", e => { store.student = e.target.value; save(); });
     if ($("#mult")) {
       $("#mult").value = String(store.mult || 1);
