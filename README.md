@@ -1,6 +1,3 @@
-﻿# Amateur Exam classroom page
+# Moved
 
-Practice sets of original SAT-style questions based on Illustrative Mathematics (CC BY-NC 4.0).
-Built automatically from the Amateur Exam project; don't edit files here.
-
-Amateur Exam is not affiliated with or endorsed by College Board. SAT is a registered trademark of College Board.
+The classroom page is now https://dadbot42.github.io/Amateur-Exam-Student/. This page only forwards there.
